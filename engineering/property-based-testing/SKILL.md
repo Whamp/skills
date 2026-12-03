@@ -16,8 +16,9 @@ Property-based search challenges a quantified domain for counterexamples. A gree
 ## Choose the library
 
 Use the project's existing suitable property-based testing library. If none is
-available or installed, **ask the user to add or install one**. A missing
-dependency is not a reason to skip property-based testing or switch to examples.
+available or installed, **add the default library or ask for one**, as below. A
+missing dependency is not a reason to skip property-based testing or switch to
+examples.
 
 For new adoption, recommend these defaults; they do not require replacing a
 suitable existing library:
@@ -34,13 +35,14 @@ documentation; consult [other frameworks](references/frameworks/other-frameworks
 For an existing Java/jqwik setup, use the [jqwik adapter](references/frameworks/jqwik.md).
 
 Check compatibility with the runtime, test runner, license requirements, and
-repository dependency policy. Explain the proposed test dependency and wait for
-approval before adding or installing it, including in external or shared
-projects. If approval is declined or policy prohibits it, report the blocked
-property-testing work and agree on alternative evidence rather than silently
-substituting examples.
+repository dependency policy. When the repository's instructions or its owner's
+standards pre-approve the recommended default as a test-only dependency, add it.
+Otherwise, explain the proposed test dependency and wait for approval before
+adding or installing it, including in external or shared projects. If approval
+is declined or policy prohibits it, report the blocked property-testing work and
+agree on alternative evidence rather than silently substituting examples.
 
-After approval, use the project's package manager and test/development
+Add the dependency with the project's package manager and test/development
 dependency conventions. Record the dependency in the appropriate manifest and
 lockfile when adding it, and run the properties through the normal test command.
 
