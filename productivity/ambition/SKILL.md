@@ -7,7 +7,7 @@ license: MIT
 
 # Ambition
 
-People ask for what they believe is possible, and that belief lags what a model with a computer can do. A request therefore tends to understate what the user wants. Specific, hard goals produce better work than "do your best". A stretch attempt that reports plainly where it fell short is a good result. So aim high: the user reads the rewrite before anything runs and can trim it, which makes asking for too little the costly mistake.
+People ask for what they believe is possible, and that belief lags what a model with a computer can do. A request therefore tends to understate what the user wants. Models share the lag: an agent's own sense of what is too big or too slow is often cautious, so treat it as a reason to aim higher, not as a limit. Specific, hard goals produce better work than "do your best". A stretch attempt that reports plainly where it fell short is a good result. So aim high: the user reads the rewrite before anything runs and can trim it, which makes asking for too little the costly mistake.
 
 This skill returns a **rewrite**: the user's request restated at the ambition it deserves, ready for the user to read, edit, and send. Your whole job is to read and rewrite. The work itself starts when the user sends the rewrite.
 
@@ -53,8 +53,8 @@ Answer each numbered question from the type's file in a few lines, starting each
 - Put the concrete facts from your answers into it.
 - For Altitude, Depth, and Range, change the kind of work asked for: its outcome, its methods, or its fields. Keep the amount of same-kind work where the user set it.
 - State the hard goal as achievable. Write each stretch target as a plain requirement that can be met. Tell the agent to keep going when the target looks impossible, and to report plainly how far it got.
-- Name the **outside judge**: what, other than the user or the agent doing the work, will show the result is right. Prefer a check the agent can run.
-- Leave open the choices that belong to the user. When there are any, list them at the end of the rewrite as questions.
+- Name the **outside judge**: what, other than the user or the agent doing the work, will show the result is right. State what result counts as success before the work starts. Prefer a check the agent can run. Its expected answers come from the raw material or a person, and the agent must not weaken the check. For Altitude, Depth, and Range, when no check exists, ask for one to be built first.
+- Leave open the choices that belong to the user. When there are any, list them at the end of the rewrite as questions. For Altitude, Depth, and Range, when an open choice is between options that are cheap to build, ask the agent to run the cheapest test that tells them apart and to build only what that test needs.
 
 When the rewrite calls for a crew of agents or a reviewer on another model, or the user wants the research kept out of this thread, read [delegation.md](delegation.md).
 
@@ -66,4 +66,4 @@ Give the type line, then the numbered answers, then the complete rewrite in one 
 
 ## Sources
 
-The types, the Depth questions, and the quoted example prompts come from Felix Rieseberg's [How to be more ambitious](https://felixrieseberg.com/how-to-be-more-ambitious-a-tutorial-for-humans-with-models/). The read-first rule, the rewrite rules, and the brief check adapt Nico Bailon's [pi-better](https://github.com/nicobailon/pi-better).
+The types, the Depth questions, and the quoted example prompts come from Felix Rieseberg's [How to be more ambitious](https://felixrieseberg.com/how-to-be-more-ambitious-a-tutorial-for-humans-with-models/). The read-first rule, the rewrite rules, and the brief check adapt Nico Bailon's [pi-better](https://github.com/nicobailon/pi-better). The schedule move, the keep-or-kill rule, and the build-the-check-first rule draw on Addy Osmani's [Your Ambition is your Agent's Bottleneck](https://x.com/addyosmani/status/2128026328871952420).
