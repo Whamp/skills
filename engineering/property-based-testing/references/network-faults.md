@@ -64,18 +64,31 @@ netem delays and drops egress packets. On `lo`, the request and the reply each
 pass the qdisc, and a new TCP connection passes it four times (SYN, SYN-ACK,
 request, reply). Assert against the configured settings, not raw timings.
 
-Start with a preflight probe: bring `lo` up, then add and remove a netem qdisc
-with a `seed`. Exit with a clear message when it fails. CI runners may block
+Start with a preflight probe: bring `lo` up, then add and remove a netem
+qdisc. Exit with a clear message when it fails. CI runners may block
 unprivileged user namespaces (Ubuntu 24.04 sets
 `kernel.apparmor_restrict_unprivileged_userns`), withhold `CAP_NET_ADMIN`, or
-lack `sch_netem`. On GitHub-hosted runners, run the test with `sudo`. In
-Docker, start the container with `--cap-add NET_ADMIN`.
+lack `sch_netem`. On GitHub-hosted runners, run the test with `sudo`; keep
+your `PATH`, as in `sudo env "PATH=$PATH" uv run …`. When netem is missing,
+load it first with `sudo modprobe sch_netem`. A Docker container already has
+its own network namespace, and Docker's default seccomp profile blocks new user
+namespaces. Start the container with `--cap-add NET_ADMIN` and apply netem
+inside it directly, without `unshare`.
+
+netem's `seed` option needs iproute2 6.6 and Linux 6.6 or later. Ubuntu 24.04
+and Debian 12 ship iproute2 6.1, which rejects it. Probe for the seed
+separately and run unseeded when it is missing, so that an old `tc` does not
+fail the preflight.
 
 Give every test case and every shrink attempt a fresh system and a reset
-injector. Remove the fault in teardown. Before the check, wait for abandoned
-requests to land: a client that gave up has not stopped the kernel from
-retransmitting its request. Without that bounded wait, a duplicate lands after
-the check or in the next case, and shrinking stops reproducing it.
+injector. Remove the fault in teardown. Removing the netem qdisc discards the
+packets still queued in it, so TCP must retransmit them after the heal. Before
+the check, wait for abandoned requests to land: a client that gave up has not
+stopped the kernel from retransmitting its request. Wait until no socket to the
+server is half-connected (`SYN-RECV`), open, or closing with unacknowledged
+data (`FIN-WAIT-1`). Inside a namespace, `ss` lists only the test's own
+sockets. Without that bounded wait, a duplicate lands after the check or in the
+next case, and shrinking stops reproducing it.
 
 **Complete when:** the preflight passes, host interfaces stay untouched, and
 every case starts with no fault and fresh state.
@@ -93,10 +106,10 @@ fails with a small counterexample.
 
 ### 5. Record replay and separate campaigns
 
-Record the operation sequence, the fault settings, and the netem `seed`. A seed
-fixes netem's random choices only for the same packet sequence; application
-timing and scheduling still vary, so a failure may not replay exactly and can
-vanish during shrinking. Hypothesis reports that as a flaky failure. Keep
+Record the operation sequence, the fault settings, and the netem `seed` when
+the system supports it. A seed fixes netem's random choices only for the same
+packet sequence; application timing and scheduling still vary, so a failure may
+not replay exactly and can vanish during shrinking. Hypothesis reports that as a flaky failure. Keep
 exploratory fault campaigns separate from stable CI tests. Once a minimal case
 is understood, turn it into an explicit regression test, preferably through the
 transport seam or a scripted fixture.
@@ -126,3 +139,11 @@ network time, and it shrinks to one or two fault episodes, such as:
 state.fault_episode(delay_ms=100, loss_pct=0, seed=0, writes=1)
 AssertionError: unknown-outcome w0 stored 2 times
 ```
+
+The counterfeit proves only the exactly-once check. The example's in-memory
+server cannot lose or invent a write, so the checks for lost and unsent writes
+cannot fail here. They guard a real server, and each needs its own counterfeit
+there, such as a server that drops a write after acknowledging it.
+
+Inside a container or another namespace you made yourself, set
+`NETWORK_FAULT_NAMESPACE=1` so the example does not call `unshare`.

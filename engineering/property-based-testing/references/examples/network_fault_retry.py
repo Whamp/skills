@@ -7,6 +7,8 @@ Run (Linux; re-executes itself inside a throwaway network namespace):
     uv run --with hypothesis python network_fault_retry.py
 Counterfeit (server ignores the key; must fail and shrink):
     COUNTERFEIT_NO_DEDUP=1 uv run --with hypothesis python network_fault_retry.py
+Already in a throwaway network namespace, such as a Docker container started
+with --cap-add NET_ADMIN: set NETWORK_FAULT_NAMESPACE=1 to skip unshare.
 """
 
 import json
@@ -38,6 +40,9 @@ DELAYS_MS = st.sampled_from([0, 50, 100])
 RECOVERY_S = 2.0  # contract: reads succeed within this time after healing
 COUNTERFEIT = os.environ.get("COUNTERFEIT_NO_DEDUP") == "1"
 OUTCOMES = Counter()
+NETEM_SEED = True  # netem's seed needs iproute2 and Linux 6.6 or later
+# Socket states in which an abandoned request can still reach the server.
+IN_FLIGHT = ["state", "syn-recv", "state", "established", "state", "fin-wait-1"]
 
 
 def netem(action, *params, check=True):
@@ -79,10 +84,20 @@ class Server(socketserver.ThreadingTCPServer):
             self.open_connections -= 1
 
     def settle(self, timeout):
-        """Bounded wait for abandoned requests still retransmitting to land."""
+        """Bounded wait for abandoned requests still retransmitting to land.
+
+        A request can still arrive when its handshake is half done (SYN-RECV)
+        or when the client closed with the request unacknowledged (FIN-WAIT-1).
+        The namespace holds only this test's sockets, so ss sees them all.
+        """
+        port = self.server_address[1]
         give_up = time.monotonic() + timeout
-        while self.open_connections and time.monotonic() < give_up:
-            time.sleep(0.01)
+        while time.monotonic() < give_up:
+            ss = ["ss", "-Htn", *IN_FLIGHT, f"( sport = :{port} or dport = :{port} )"]
+            pending = subprocess.run(ss, capture_output=True, text=True, check=True)
+            if not pending.stdout.strip() and not self.open_connections:
+                return
+            time.sleep(0.02)
 
     def handle_error(self, request, client_address):
         pass  # replies to clients that already timed out fail; that is expected
@@ -144,8 +159,10 @@ class NetworkFaultMachine(RuleBasedStateMachine):
         writes=st.integers(1, 2),
     )
     def fault_episode(self, delay_ms, loss_pct, seed, writes):
-        """Healthy -> impaired -> healed, with a bounded drain before healing."""
-        params = ["delay", f"{delay_ms}ms", "loss", f"{loss_pct}%", "seed", str(seed)]
+        """Healthy -> impaired -> healed, then wait for abandoned requests."""
+        params = ["delay", f"{delay_ms}ms", "loss", f"{loss_pct}%"]
+        if NETEM_SEED:
+            params += ["seed", str(seed)]
         netem("replace", "netem", *params)
         for _ in range(writes):
             self.write("impaired")
@@ -168,12 +185,22 @@ class NetworkFaultMachine(RuleBasedStateMachine):
 
 
 def preflight():
+    global NETEM_SEED
     try:
         subprocess.run(["ip", "link", "set", "lo", "up"], check=True)
-        netem("replace", "netem", "delay", "1ms", "seed", "1")
+        netem("replace", "netem", "delay", "1ms")
         netem("del")
     except (OSError, subprocess.CalledProcessError) as error:
-        sys.exit(f"preflight failed ({error}): needs CAP_NET_ADMIN and sch_netem")
+        sys.exit(
+            f"preflight failed ({error}): needs CAP_NET_ADMIN and the sch_netem"
+            " module (load it with: sudo modprobe sch_netem)"
+        )
+    try:
+        netem("replace", "netem", "delay", "1ms", "seed", "1")
+        netem("del")
+    except subprocess.CalledProcessError:
+        NETEM_SEED = False
+        print("netem has no seed option (needs iproute2 6.6+); running unseeded")
 
 
 if __name__ == "__main__":

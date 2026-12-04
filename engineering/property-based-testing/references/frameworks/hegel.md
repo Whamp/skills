@@ -2,7 +2,7 @@
 
 Inspect `Cargo.toml`, the lockfile, `hegel.toml`, and nearby tests. Reuse the project's Hegel version, profiles, and replay conventions when present. For new adoption, follow [library selection](../../SKILL.md#choose-the-library), then add the `hegeltest` crate as a dev-dependency in the crate that owns the tests. Code imports it as `hegel`. Properties run through `cargo test`.
 
-Hegel is in beta. A `0.N.0` release may break the API, and a `0.N.M` release does not. Keep the version in the lockfile, and read the changelog before a minor upgrade. The crate builds its engine from source, so it needs no separate download or runtime. Linux and Apple Silicon macOS are fully supported; Rust on Windows is experimental.
+Hegel is in beta and changes fast. A `0.N.0` release may break the API, and a `0.N.M` release does not. From 0.1.0 in March 2026 to 0.54.3 in December 2026 it made 54 such releases, more than one a week; 0.54.0 renamed or replaced several generators. Keep the version in the lockfile and upgrade on purpose, not as a routine dependency update: read every changelog entry since the current version, upgrade, and run the full suite. At each upgrade, also check the changelog against the gaps in [Review Hegel for every language](#review-hegel-for-every-language). The crate builds its engine from source, so it needs no separate download or runtime. Linux and Apple Silicon macOS are fully supported; Rust on Windows is experimental.
 
 Official reference: [hegel.dev](https://hegel.dev/), [API documentation](https://docs.rs/hegeltest), and [Compatibility](https://hegel.dev/compatibility)
 
@@ -37,7 +37,9 @@ Hegel chooses a settings profile from the environment:
 | `development` | Locally | A fresh seed on each run. Failing cases are saved in `.hegel/examples` and replayed first on the next run. |
 | `ci` | A CI variable is set, such as `CI` or `GITHUB_ACTIONS` | A fixed seed derived from the test name, no failure database, and no `too_slow` health check. |
 
-`HEGEL_DEFAULT_PROFILE` selects a profile, and `HEGEL_SEED`, `HEGEL_DERANDOMIZE`, `HEGEL_DATABASE`, and `HEGEL_TEST_CASES` override single settings. Follow the project's seed policy for its normal test command. Add `.hegel/` to `.gitignore`. Keep an understood minimal case as an explicit example test, or with `#[hegel::explicit_test_case]`, when it names a boundary of the contract.
+A top-level `default = "<profile>"` entry in `hegel.toml` selects the profile for a project. Hegel looks for that file in the test's working directory and its parents, so a file at the package or workspace root is found under `cargo test`. `HEGEL_DEFAULT_PROFILE` overrides that entry, and `HEGEL_SEED`, `HEGEL_DERANDOMIZE`, `HEGEL_DATABASE`, and `HEGEL_TEST_CASES` override single settings. Follow the project's seed policy for its normal test command.
+
+The fixed seed of the `ci` profile comes from the test's name, so renaming or moving a test changes its inputs. A `seed` or `profile` argument on one `#[hegel::test]` overrides the project's profile for that test, without a warning. Add `.hegel/` to `.gitignore`. Keep an understood minimal case as an explicit example test, or with `#[hegel::explicit_test_case]`, when it names a boundary of the contract.
 
 Official reference: [Settings and profiles](https://docs.rs/hegeltest/latest/hegel/docs/settings/index.html)
 
@@ -67,7 +69,11 @@ Hegel replaced proptest as the default for new Rust adoption on 2026-12-04, afte
 - **State machines.** Hegel includes them. proptest needs the separate `proptest-state-machine` crate.
 - **Maintenance.** Antithesis maintains Hegel, with developers of Python's Hypothesis, and releases often. The proptest maintainers describe proptest as passively maintained.
 
+The shrinking result comes from one planted bug, so it shows a difference but does not measure one. The next review measures how often each library finds the bugs, as described below.
+
 The cost is beta churn: breaking minor releases until 1.0, one maintaining company, and a small user base. For an existing proptest project, keep proptest and use the [proptest adapter](proptest.md).
+
+Return to proptest for new Rust adoption if Hegel makes no release for six months, or if Antithesis stops maintaining it. Projects already on Hegel then stay on their locked version until someone decides whether to migrate them.
 
 ## Review Hegel for every language
 

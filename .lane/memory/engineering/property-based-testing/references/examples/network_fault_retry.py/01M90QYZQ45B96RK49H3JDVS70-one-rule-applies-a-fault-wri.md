@@ -4,8 +4,9 @@ anchor: def fault_episode
 created: 2026-12-04T14:40:04Z
 norm: '1'
 sig: 0779ea22b64059fe
-body_hash: 8eccca1d9e135dc4
-raw_hash: b359be7fa11b0c66
+body_hash: 3324ac794813aceb
+raw_hash: d45da0a69a8e9077
+vouched: 2026-12-04T16:23:20Z
 lines: 146-153
 ---
 
