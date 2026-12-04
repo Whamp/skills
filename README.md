@@ -32,7 +32,6 @@ Use `--global` for a user-level installation or the installer's `--agent` option
 - [`fuzzing`](engineering/fuzzing/) — designs and operates coverage-guided fuzzing campaigns for Rust, C/C++, and Go.
 - [`herdr`](engineering/herdr/) — operates persistent sidecar agents and observable terminal work through Herdr.
 - [`model-routing`](engineering/model-routing/) — applies caller-configured model choices with permission, capacity, and review-independence safeguards.
-- [`network-fault-testing`](engineering/network-fault-testing/) — runs real code over a faulty network link and checks retries, timeouts, and reconnects against the far side's own record.
 - [`nvidia-cuda-performance`](engineering/nvidia-cuda-performance/) — applies gated CUDA performance engineering with RTX 3090/SM86, LLM inference, and intra-host multi-GPU branches.
 - [`omarchy-free-disk-space`](engineering/omarchy-free-disk-space/) — safely reclaims disk space on Omarchy and Arch Linux.
 - [`perform-like-jeff-and-sanjay`](engineering/perform-like-jeff-and-sanjay/) — user-only performance engineering within a single binary, with evidence required for each proposed change.

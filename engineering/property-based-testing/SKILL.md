@@ -1,6 +1,6 @@
 ---
 name: property-based-testing
-description: Property-based testing for quantified generated search, property review, and counterexample triage. Use when a broad domain, invariant, round trip, normalization rule, ordering relation, operation sequence, or schedule can challenge a compact independent oracle more effectively than a small explicit table; also use to design or review generators, shrinkers, properties, replay, and failure handling.
+description: Property-based testing for quantified generated search, property review, and counterexample triage. Use when a broad domain, invariant, round trip, normalization rule, ordering relation, operation sequence, or schedule can challenge a compact independent oracle more effectively than a small explicit table; also use to design or review generators, shrinkers, properties, replay, and failure handling, and to test retries, timeouts, and reconnects under injected network faults.
 ---
 
 # Property-based testing
@@ -130,10 +130,10 @@ claiming generative shrinking.
 Load [generators and shrinking](references/generators-and-shrinking.md) when the
 domain or shrink strategy remains unclear. Load [stateful and concurrent
 testing](references/stateful-and-concurrent-testing.md) for operation sequences
-or schedules, and [advanced search](references/advanced-search.md) only after
-ordinary generation cannot reach a named risk. Load the `network-fault-testing`
-skill when the property must hold while a real network delays, drops, or resets
-traffic.
+or schedules, [network faults](references/network-faults.md) when the property
+must hold while the network delays, drops, or resets traffic, and [advanced
+search](references/advanced-search.md) only after ordinary generation cannot
+reach a named risk.
 
 **Complete when:** the search contract is concrete, the framework or repository
 mechanism is selected, and every intentional domain limit has a reason.

@@ -1,6 +1,6 @@
 # Protocol stand-in
 
-Use this page when the far side is a vendor service that a test cannot use, and
+Use this page with [network faults](network-faults.md) when the far side is a vendor service that a test cannot use, and
 the system under test reaches it through a client library you cannot change.
 The stand-in is a small TCP server. It speaks the wire protocol well enough for
 the system's real paths, keeps the record that the oracle reads, and fires
