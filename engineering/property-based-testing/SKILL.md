@@ -27,11 +27,12 @@ suitable existing library:
 | --- | --- | --- |
 | Python | Hypothesis | [Hypothesis adapter](references/frameworks/hypothesis.md) |
 | JavaScript or TypeScript | fast-check | [fast-check adapter](references/frameworks/fast-check.md) |
-| Rust | proptest | [proptest adapter](references/frameworks/proptest.md) |
+| Rust | Hegel (`hegeltest`) | [Hegel adapter](references/frameworks/hegel.md) |
 | Go | `pgregory.net/rapid` | [rapid adapter](references/frameworks/rapid.md) |
 
 For other languages, recommend a suitable library using current official
 documentation; consult [other frameworks](references/frameworks/other-frameworks.md).
+For an existing Rust/proptest setup, use the [proptest adapter](references/frameworks/proptest.md).
 For an existing Java/jqwik setup, use the [jqwik adapter](references/frameworks/jqwik.md).
 
 Check compatibility with the runtime, test runner, license requirements, and
@@ -129,8 +130,10 @@ claiming generative shrinking.
 Load [generators and shrinking](references/generators-and-shrinking.md) when the
 domain or shrink strategy remains unclear. Load [stateful and concurrent
 testing](references/stateful-and-concurrent-testing.md) for operation sequences
-or schedules, and [advanced search](references/advanced-search.md) only after
-ordinary generation cannot reach a named risk.
+or schedules, [network faults](references/network-faults.md) when the property
+must hold while the network delays, drops, or resets traffic, and [advanced
+search](references/advanced-search.md) only after ordinary generation cannot
+reach a named risk.
 
 **Complete when:** the search contract is concrete, the framework or repository
 mechanism is selected, and every intentional domain limit has a reason.

@@ -1,6 +1,6 @@
 # Rust adapter: proptest
 
-Inspect `Cargo.toml`, the lockfile, and nearby tests. Reuse the project's proptest version, feature flags, configuration, and regression-file conventions when present. For new adoption, follow [library selection](../../SKILL.md#choose-the-library), then add `proptest` as a dev-dependency in the crate that owns the tests. Properties run through `cargo test`.
+Inspect `Cargo.toml`, the lockfile, and nearby tests. Reuse the project's proptest version, feature flags, configuration, and regression-file conventions when present. Use this adapter for a project that already uses proptest. New Rust adoption uses the [Hegel adapter](hegel.md). Properties run through `cargo test`.
 
 Check the selected release against the project's minimum supported Rust version. The [maintainer's status statement](https://github.com/proptest-rs/proptest#status-of-this-crate) describes proptest as near feature-complete and passively maintained; do not infer intensive maintenance from a recent release.
 

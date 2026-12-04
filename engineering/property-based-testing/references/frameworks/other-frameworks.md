@@ -15,6 +15,8 @@ Prefer a property-testing dependency and conventions already present in the repo
 | C++ | RapidCheck | [RapidCheck](https://github.com/emil-e/rapidcheck) |
 | EVM/Solidity | Echidna | [Building Secure Contracts](https://secure-contracts.com/program-analysis/echidna/index.html) |
 
+Hegel also has beta libraries for C++, Java, OCaml, C#, and F#. See [Hegel's review section](hegel.md#review-hegel-for-every-language) before choosing it outside Rust.
+
 Choose a framework compatible with the repository's runtime, test runner, dependency policy, maintenance expectations, and need for stateful or concurrent search. Follow [library selection](../../SKILL.md#choose-the-library) for missing tooling and approval before adoption.
 
 Framework terminology differs:
