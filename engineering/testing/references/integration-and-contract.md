@@ -64,6 +64,8 @@ Wait on an observable completion signal with a deadline: a received message, com
 
 Prefer ephemeral dependencies or isolated namespaces over a shared mutable staging service. Match container scope to isolation: one per test is strongest and most expensive; one per worker or suite needs explicit state reset. Readiness checks prove availability, not clean state.
 
+When the risk is how the system behaves while a real network delays, drops, or resets traffic, load `property-based-testing` and its network faults reference. It generates the faults, isolates them in a throwaway network namespace, and shrinks a failure to the smallest fault that causes it.
+
 Record image and service versions, own start and stop, and preserve dependency logs on failure. Run the boundary test alone and under intended parallelism before trusting it.
 
 ## Primary references
