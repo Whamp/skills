@@ -2,8 +2,9 @@
 
 Use this page when a property must hold while the network delays, drops, or
 resets traffic. The property generates operation sequences and fault settings,
-runs the real system under those faults, checks the contract after healing, and
-shrinks a failure to the smallest fault that breaks it.
+runs the real system over a real socket under those faults, checks the contract
+against the far side's own record after healing, and shrinks a failure to the
+smallest fault that breaks it.
 
 ## Choose the injector
 
@@ -11,14 +12,17 @@ Prefer an in-process seam. When the code reaches the network through a
 transport interface, a fake transport or a deterministic simulator such as
 [turmoil](https://github.com/tokio-rs/turmoil) or
 [madsim](https://github.com/madsim-rs/madsim) gives exact replay and runs fast.
-Inject real faults only when the kernel TCP stack, TLS, or a driver is part of
-the risk.
+Inject real faults only when the kernel TCP stack, TLS, a driver, or a client
+library you cannot change is part of the risk.
 
 | Fault to reach | Injector | Limits |
 | --- | --- | --- |
 | TCP latency, bandwidth, stalls, resets, timeouts | [Toxiproxy](https://github.com/Shopify/toxiproxy#toxics) | Userspace proxy without root. Clients must connect through it. TCP only; its `packet_loss` toxic drops chunks of the byte stream, not packets. No reordering, duplication, or corruption. |
 | Packet loss, reordering, duplication, corruption, UDP, kernel retransmission | [netem](https://man7.org/linux/man-pages/man8/tc-netem.8.html) | Needs `CAP_NET_ADMIN` and the `sch_netem` module. Acts on egress only. |
-| One application event, such as dropping the reply after the write commits | A scripted fixture that triggers on that event | Covers only the event you script. |
+| One application event, such as dropping the reply after the write commits or every connection after the Nth message | A scripted fault in the far side that triggers on that event | Covers only the event you script. |
+
+Combine injectors when the risks combine, such as netem for the link and a
+scripted connection drop for a server restart.
 
 **Complete when:** the injector is chosen and the fault it must reach is named.
 
@@ -34,24 +38,50 @@ happened. Qualify each invariant by what the system promises:
 - An effect is applied at most once where the API promises idempotency, for
   example through an idempotency key.
 - Nothing appears that no client sent.
-- The system recovers within a stated deadline after the link heals.
+- The system recovers within a stated deadline after the link heals. When it
+  cannot confirm an outcome, it says so and names where to check.
 
-**Complete when:** each invariant names its contract source and says how it
-treats unknown outcomes.
+Read the truth from the far side, never from the client: the client's view is
+what is under test. Check ordering rules when the far side receives each
+request, as well as at the end, because the end state can hide a moment when a
+rule was broken.
 
-### 2. Model faults as commands
+**Complete when:** each invariant names its contract source, says how it treats
+unknown outcomes, and reads the far side's record.
+
+### 2. Build the far side
+
+Run the real server when it runs locally and exposes its record. When the far
+side is a vendor service that a test cannot use, and the system reaches it
+through a client library you cannot change, read [protocol
+stand-in](protocol-stand-in.md) and build one.
+
+**Complete when:** the system under test connects to the far side over TCP, a
+fault-free run completes, and every request that the far side does not answer
+is counted.
+
+### 3. Model faults as commands
 
 Make fault transitions commands in the [state machine](stateful-and-concurrent-testing.md):
 a healthy phase, an impaired phase with generated settings, and a healed phase
 with a bounded wait. End every impaired phase with a heal, so the check runs
-after every generated sequence. Draw delays from coarse steps that sit far from
-the client's timeout boundaries; a delay near a boundary passes or fails with
-scheduling noise.
+after every generated sequence.
+
+When the system runs as one long call that the test cannot step, such as a
+whole job or session, generate a list of fault episodes instead. Fire each one
+at an application event, such as the Nth message that the far side receives. An
+event trigger hits the same protocol moment on every replay; a wall-clock
+trigger does not.
+
+Scale the system's timeouts down together so a case runs in seconds, for
+example a 15 s request timeout to 1 s. Draw delays from coarse steps that sit
+far from each timeout, such as 0, 100, 250, and 700 ms each way against 1 s; a
+delay near a boundary passes or fails with scheduling noise.
 
 **Complete when:** the generator produces both acknowledged and unknown
 outcomes, every impaired phase ends healed, and outcome counts are recorded.
 
-### 3. Isolate and reset
+### 4. Isolate and reset
 
 Run netem in a throwaway network namespace or container, never on the host's
 real interface. `unshare -rn` creates an unprivileged
@@ -59,6 +89,14 @@ real interface. `unshare -rn` creates an unprivileged
 with a new network namespace. The new namespace contains only loopback, and it
 starts down: bring `lo` up. Put both endpoints in the namespace, or connect
 namespaces with a veth pair.
+
+A campaign can re-execute itself under `unshare -rn` and set an environment
+variable, such as `NETWORK_FAULT_NAMESPACE=1`, so the child does not do it
+again. Re-execute with the same interpreter and module form
+(`python -m package.campaign`), so imports resolve as before, and print the
+path of the code under test at start. Inside the namespace, the far side can
+bind the real port of the service it replaces, so the system's default settings
+work unchanged and a real service on the host is never reached.
 
 netem delays and drops egress packets. On `lo`, the request and the reply each
 pass the qdisc, and a new TCP connection passes it four times (SYN, SYN-ACK,
@@ -81,7 +119,10 @@ separately and run unseeded when it is missing, so that an old `tc` does not
 fail the preflight.
 
 Give every test case and every shrink attempt a fresh system and a reset
-injector. Remove the fault in teardown. Removing the netem qdisc discards the
+injector. Close every connection the case opened in a `finally` block, short-lived
+ones too, and reset process-global state that the client library keeps. A leaked
+connection or handler fails the next case with an error that looks like a fault
+finding. Remove the fault in teardown. Removing the netem qdisc discards the
 packets still queued in it, so TCP must retransmit them after the heal. Before
 the check, wait for abandoned requests to land: a client that gave up has not
 stopped the kernel from retransmitting its request. Wait until no socket to the
@@ -91,31 +132,50 @@ sockets. Without that bounded wait, a duplicate lands after the check or in the
 next case, and shrinking stops reproducing it.
 
 **Complete when:** the preflight passes, host interfaces stay untouched, and
-every case starts with no fault and fresh state.
+every case starts with no fault, no open connection, and fresh state.
 
-### 4. Prove reach and discrimination
+### 5. Prove reach and discrimination
 
 Count the outcomes per phase to show that the fault reaches the intended path:
-impaired phases must produce unknown outcomes, not only slow successes. Then
-run a safe counterfeit, such as a server that ignores the idempotency key, and
-confirm the property goes red and shrinks. Follow [prove
+impaired phases must produce unknown outcomes, not only slow successes. Also
+count delays armed past a timeout, connection drops, how each run ended, and
+requests the far side did not answer. Then run a safe counterfeit, such as a
+server that ignores the idempotency key, and confirm the property goes red and
+shrinks. Choose a counterfeit that only the property can see. In a system with
+defense in depth, a later guard can catch the counterfeit, and the property
+stays green while the guard you removed is gone; that proves the later guard,
+not the property. Follow [prove
 discrimination](../SKILL.md#5-prove-discrimination).
 
 **Complete when:** the outcome counts show the risky path, and the counterfeit
 fails with a small counterexample.
 
-### 5. Record replay and separate campaigns
+### 6. Record, triage, and convert
 
 Record the operation sequence, the fault settings, and the netem `seed` when
 the system supports it. A seed fixes netem's random choices only for the same
 packet sequence; application timing and scheduling still vary, so a failure may
-not replay exactly and can vanish during shrinking. Hypothesis reports that as a flaky failure. Keep
-exploratory fault campaigns separate from stable CI tests. Once a minimal case
-is understood, turn it into an explicit regression test, preferably through the
-transport seam or a scripted fixture.
+not replay exactly and can vanish during shrinking. Hypothesis reports that as
+a flaky failure.
 
-**Complete when:** every failure has its replay record, and each understood
-failure has an explicit regression test.
+Sort each failure into one class:
+
+- **Contract break**: an invariant fails. Fix the system.
+- **Misleading report**: the system fails safe, but its message hides the
+  cause, such as a raw socket error where the reader needs the request that
+  failed and where to check its outcome. Fix the message.
+- **Harness defect**: a gap in the far side, a leaked connection, or a missed
+  reset. Fix the harness and rerun before you report anything.
+
+Keep exploratory fault campaigns separate from stable CI tests, and document
+the command that runs them. Once a minimal case is understood, turn it into an
+explicit regression test through the fastest seam that reproduces it: the
+transport seam, a scripted fixture, or an in-process fake of the socket that
+delivers the library's own disconnect event.
+
+**Complete when:** every failure has its replay record and class, every harness
+defect is fixed, and each understood failure of the system has an explicit
+regression test.
 
 ## Worked example
 
