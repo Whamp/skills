@@ -12,6 +12,7 @@ Skills for software, systems, debugging, automation, infrastructure, and technic
 - [`fuzzing`](fuzzing/) — designs and operates coverage-guided fuzzing campaigns for Rust, C/C++, and Go.
 - [`herdr`](herdr/) — operates persistent sidecar agents and observable terminal work through Herdr.
 - [`model-routing`](model-routing/) — applies caller-configured model choices with permission, capacity, and review-independence safeguards.
+- [`network-fault-testing`](network-fault-testing/) — runs real code over a faulty network link and checks retries, timeouts, and reconnects against the far side's own record.
 - [`nvidia-cuda-performance`](nvidia-cuda-performance/) — applies gated CUDA performance engineering with RTX 3090/SM86, LLM inference, and intra-host multi-GPU branches.
 - [`omarchy-free-disk-space`](omarchy-free-disk-space/) — safely audits and reclaims disk space on Omarchy and Arch Linux.
 - [`perform-like-jeff-and-sanjay`](perform-like-jeff-and-sanjay/) — user-only performance engineering within a single binary, with evidence required for each proposed change.
