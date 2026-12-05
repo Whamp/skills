@@ -45,6 +45,7 @@ Use `--global` for a user-level installation or the installer's `--agent` option
 - [`ambition`](productivity/ambition/) — user-only rewrite of a task, plan request, or subagent brief into a more ambitious, grounded version.
 - [`bro`](productivity/bro/) — restates the previous response in plain, concise language for a cold reader.
 - [`clear-writing`](productivity/clear-writing/) — writes and revises durable human-facing prose with plain force.
+- [`essay-editor`](productivity/essay-editor/) — coaches a writer through an essay they write themselves, with the model as thought partner and fresh-reader editor.
 - [`distilling-skills`](productivity/distilling-skills/) — finds, evaluates, and combines related skills into a concentrated replacement.
 - [`first-principles`](productivity/first-principles/) — separates facts, assumptions, constraints, analogies, and unknowns before rebuilding an approach.
 - [`paper-to-video`](productivity/paper-to-video/) — turns a research paper into a concise 3Blue1Brown-style animated explainer video with synchronized voiceover, visual math, and verified data plots.
