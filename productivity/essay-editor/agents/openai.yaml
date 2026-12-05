@@ -1,0 +1,4 @@
+interface:
+  display_name: "Essay Editor"
+  short_description: "Think, outline, and edit an essay you write yourself"
+  default_prompt: "Use $essay-editor to help me write an essay. Here is what I'm thinking:"
