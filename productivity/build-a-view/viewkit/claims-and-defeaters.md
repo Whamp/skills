@@ -28,6 +28,9 @@ Write `stake` for every evidence claim: who the source is, what it sells and to 
 ## 4. Write inferences, assumptions and conclusions
 
 - An `inference` is one step you reason: convert, combine, compare, or generalize. Do one step per claim.
+- A conclusion says no more than its weakest dependency. Words such as "all", "every", "none" and "in every scenario" need a claim for each member. Check each sentence of `VIEW.md` the same way.
+- The same figure from the same source gets the same `interested` flag in every claim that uses it.
+- Evidence that nothing rests on cannot move the view. Before the panel runs, run `view_graph.py unused <package>`. Connect each listed claim that bears on a scenario to an inference, or name it in a `counter` defeater on the conclusion it weakens. Look hardest at the claims that cut against your conclusions.
 - List in `depends_on` every claim the step needs: if that claim broke, the step would fail. Leave out claims that only add colour.
 - An `assumption` is something the view takes as given and cannot yet show. Give it a defeater, a `signpost` and its `signpost_source`, a `trigger`, a `trigger_action` (one entry of `[decision].actions`) and a `next_reading` date. A conclusion or a forecast must reach it; delete an assumption that nothing reaches.
 - A `conclusion` is a statement the decision rests on. It must reach at least one evidence claim and at least one assumption, and at least one forecast must reach it through `depends_on`.

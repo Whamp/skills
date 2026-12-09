@@ -93,7 +93,8 @@ counter-argument. Record each finding as a defeater or fix the claim.
 
 **Complete when** every conclusion reaches evidence and an assumption, every
 assumption has a signpost and trigger, every adversary finding is recorded,
-and the checker reports no claim or graph error.
+`view_graph.py unused` lists no claim that cuts against a conclusion, and the
+checker reports no claim or graph error.
 
 ## 6. Forecast with an independent panel
 
@@ -133,10 +134,14 @@ is, how sure it is, and what would change it.
 - Run the checker. Fix the package until it reports zero errors. The checker
   is the judge: change the package, never the checker or its tolerance.
 - Ask for one **independent reading** by a model from a different family where
-  one is available: it receives the raw sources and the package, samples 30
-  evidence claims, and reports each one whose quote does not support its
-  statement. Fix what it finds and run the checker again. Stop after two rounds
-  and report what remains.
+  one is available: it receives the raw sources and the package, without your
+  summary. It samples 30 evidence claims and reports each one whose statement
+  says more than its quote. It also looks for numbers that do not reconcile, a
+  source with a stake that the view trusts too much, the strongest missing
+  counter-argument, and a scenario rule that favours one side. When the sample
+  finds a fault, the same fault is in the claims it did not sample: re-check
+  every evidence claim before the second round. Stop after two rounds and
+  report what remains.
 - Commit the package the way the adapter says.
 
 **Complete when** the checker reports zero errors on the committed package and

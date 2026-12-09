@@ -11,6 +11,7 @@ CLI:
     python3 view_graph.py stale <package>
     python3 view_graph.py assumptions <package>
     python3 view_graph.py interrupt <package>
+    python3 view_graph.py unused <package>
 """
 
 from __future__ import annotations
@@ -312,6 +313,31 @@ def describe_assumption(package: ViewPackage, claim: Claim) -> str:
     )
 
 
+def find_unused_evidence(package: ViewPackage) -> list[str]:
+    """Return evidence claims that nothing in the view rests on, sorted by id.
+
+    Used means: reached from a conclusion or a forecast through depends_on or
+    answered_by, named by the base rate, or named as an assumption's reading.
+    An unused claim was read and recorded but cannot move any conclusion or
+    forecast, so a contradiction of it would change nothing.
+    """
+    conclusions = [c.id for c in package.claims.values() if c.kind == "conclusion"]
+    used = reachable_claim_ids(package.claims, conclusions, graph_edges)
+    used |= forecast_reached_claim_ids(package, graph_edges)
+    if package.view is not None:
+        used |= set(package.view.base_rate.claims)
+    used |= {
+        claim.reading.claim
+        for claim in package.claims.values()
+        if claim.kind == "assumption" and claim.reading is not None
+    }
+    return sorted(
+        claim.id
+        for claim in package.claims.values()
+        if claim.kind == "evidence" and claim.id not in used
+    )
+
+
 def _build_argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Show dependents, stale items, assumptions and the interrupt "
@@ -327,6 +353,7 @@ def _build_argument_parser() -> argparse.ArgumentParser:
         ("stale", "list stale claims and forecasts; exit 1 when any"),
         ("assumptions", "list assumptions with vulnerable mark, trigger, reading"),
         ("interrupt", "print whether the last pass must interrupt the owner"),
+        ("unused", "list evidence claims that no conclusion or forecast rests on"),
     ):
         commands.add_parser(name, help=help_text).add_argument("package", type=Path)
     return parser
@@ -359,6 +386,10 @@ def main(argv: list[str] | None = None) -> int:
         print("interrupt: true" if decision.expected else "interrupt: false")
         for reason in decision.reasons:
             print(f"  because {reason}")
+        return 0
+    if args.command == "unused":
+        for claim_id in find_unused_evidence(package):
+            print(claim_id)
         return 0
     stale = find_stale_items(package)
     for item in stale:

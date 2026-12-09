@@ -23,6 +23,14 @@ The **scenarios** are one categorical forecast. Give each scenario a measurable
 outcome at a date, make them exclusive, and make "none of the others" a scenario
 so that they are exhaustive.
 
+Then test the rule against each side's own story. Take the strongest source
+that predicts each scenario, and follow the path it describes through your
+rule. The path must resolve to that scenario. A rule under which the bears'
+own path resolves as the bulls' scenario measures the rule, not the world:
+change the measure, the level or the date until each side would accept it.
+Measure where each side says the change will show first, and record what the
+rule cannot see as a defeater on the conclusion.
+
 ## Start from the base rate
 
 Do this before you read the case argument, so the argument cannot shape it.

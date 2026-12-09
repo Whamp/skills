@@ -43,6 +43,8 @@ Every assumption has a signpost and a trigger. A later pass reads new sources an
 - Choose a quantity that a source states as a number. A reading comes from an evidence claim, and every number in an evidence statement must appear in its quote. Arithmetic belongs in an inference.
 - `signpost_source`: where a reading is published. Prefer free sources. If only a paid source has it, add a `[[gap]]`.
 - `trigger = { op = "<", value = 2.80 }`. `op` is `<`, `<=`, `>`, `>=` or `occurs`. For `occurs` the signpost is an event, and the trigger has no `value`.
+- Set the level before the panel runs, from a level a source names or from the signpost's own history. A level the signpost crossed in normal times is noise. Do not move a trigger because a forecast says it will fire: that forecast is information about the assumption. If you must correct a level, do it once, and record the old level and the reason as a defeater on the assumption.
+- Cover the main reason of each conclusion. When a conclusion says what limits or drives the outcome (funding, demand, power), one signpost must measure that thing.
 - Put `value` where the assumption stops being true. Do not put it at an extreme that will never happen. Use a level a source names: a past low, a rating boundary, a source's own test.
 - Use one signpost and one threshold. For "keeps slowing for several quarters", choose a quantity that measures it, such as growth over the last two quarters.
 - `trigger_action`: the entry of `[decision].actions` the owner moves to when the trigger fires. Copy it exactly.

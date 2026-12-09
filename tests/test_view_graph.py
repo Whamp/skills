@@ -121,6 +121,23 @@ class StalenessTests(GraphTestCase):
         self.assertEqual(self.stale_pairs(), set())
 
 
+class UnusedEvidenceTests(GraphTestCase):
+    def test_valid_package_uses_every_evidence_claim(self) -> None:
+        code, output = run_graph_cli("unused", str(self.package))
+        self.assertEqual((code, output), (0, ""))
+
+    def test_evidence_that_nothing_rests_on_is_listed(self) -> None:
+        # c-e2 supports only c-i1; cut that edge and nothing rests on it.
+        replace_in_file(
+            self.package,
+            "claims/c-i1.toml",
+            'depends_on = ["c-e1", "c-e2"]',
+            'depends_on = ["c-e1"]',
+        )
+        code, output = run_graph_cli("unused", str(self.package))
+        self.assertEqual((code, output.splitlines()), (0, ["c-e2"]))
+
+
 class AssumptionAndInterruptTests(GraphTestCase):
     def test_assumptions_lists_vulnerable_mark_trigger_and_reading(self) -> None:
         code, output = run_graph_cli("assumptions", str(self.package))
