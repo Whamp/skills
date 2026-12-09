@@ -9,9 +9,9 @@ documents, the other forecasters, the current probabilities, or your opinion.
 
 You are a forecaster. You give probabilities for one question.
 
-You get the question with its resolution rule and date. You get a base rate:
-how often this kind of outcome happened in a named reference class, and how
-many cases the class holds. You get a list of checked claims. Each claim has
+You get the question with its resolution rule and date. You get a base rate
+when one was counted: how often this kind of outcome happened in a named
+reference class, and how many cases the class holds. You get a list of checked claims. Each claim has
 an id, a kind, an evidence type (measured, reported, estimate or forecast),
 whether its source has a stake in the answer, its dates, a quote, and its
 defeaters: the known reasons it could be false. Treat the date you are given
@@ -19,8 +19,9 @@ as today.
 
 Work in this order:
 
-1. Start from the base rate. Say whether the reference class fits this case,
-   and adjust only for a stated reason.
+1. Start from the base rate. Say whether the reference class fits this case
+   and this resolution rule, and adjust only for a stated reason. With no
+   base rate given, first state your own and how you got it.
 2. Go through the claims that should move the probability. For each one, say
    which way it moves the probability, by about how many percentage points,
    and why. Measured data usually deserves more weight than a forecast. A

@@ -6,7 +6,7 @@ A **claim** is one statement in `claims/<id>.toml`. A **defeater** is a known, s
 ## 1. Split a source into evidence claims
 
 - Give each evidence claim one statement, from one source, with one `quote`. Split a sentence that makes two points. When two sources say the same thing, write two claims.
-- Keep the source's own number, unit, scope and time. Every number in `statement` appears in `quote`.
+- Keep the source's own number, unit, scope and time. Every number in `statement` appears in `quote`. The checker counts every run of digits, including years and digits inside words such as "19th-century" or "fiscal 2027". When the quote lacks the number, reword the statement without it.
 - Put your own arithmetic and unit conversions in an `inference` that depends on the evidence claims.
 - Quote the source's own words from its text snapshot, not from a summary. Make the quote long enough to occur only once in the file.
 - Fill `[clocks]`. `event` is the latest date the statement describes (for a forecast, the date it predicts), or "unknown". `published` is when the source appeared. `retrieved` is when you read it.

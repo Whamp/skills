@@ -47,7 +47,7 @@ Every assumption has a signpost and a trigger. A later pass reads new sources an
 - Use one signpost and one threshold. For "keeps slowing for several quarters", choose a quantity that measures it, such as growth over the last two quarters.
 - `trigger_action`: the entry of `[decision].actions` the owner moves to when the trigger fires. Copy it exactly.
 - `next_reading`: the date the next reading is due.
-- `reading = { value = 3.57, claim = "c-..." }`: the latest value and the evidence claim that states it. For `occurs`, `value` is `true` or `false`. Omit `reading` until one exists.
+- `reading = { value = 3.57, claim = "c-..." }`: the latest value and the evidence claim that states it. For `occurs`, `value` is `true` or `false`. Omit `reading` until one exists. While an `occurs` event has not happened, no source states that, so leave `reading` out, move `next_reading`, and say in the pass summary where you looked.
 
 The trigger fires when a pass records a reading that meets it. That pass sets the assumption's `fired_pass` and `changed_pass` to the pass and its `status = "broken"`, lists the id in `fired_triggers`, and re-derives what `view_graph.py dependents` lists. If a due reading cannot be taken, the pass moves `next_reading` and adds a `[[gap]]` that names the assumption. `view_graph.py assumptions` lists each assumption with its vulnerable mark, reading and trigger.
 

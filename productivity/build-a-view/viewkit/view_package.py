@@ -355,7 +355,7 @@ SOURCE_INDEX_FIELDS: tuple[FieldSpec, ...] = (
     FieldSpec("file", FieldType.TEXT),
     FieldSpec("title", FieldType.TEXT),
     FieldSpec("url", FieldType.TEXT),
-    FieldSpec("published", FieldType.DATE),
+    FieldSpec("published", FieldType.CLOCK),
     FieldSpec("retrieved", FieldType.DATE),
     FieldSpec("sha256", FieldType.TEXT),
     FieldSpec("stake", FieldType.TEXT),

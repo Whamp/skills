@@ -914,6 +914,22 @@ class RuleBoundaryTests(ViewPackageTestCase):
         )
         self.assertIn(("clocks-event-after-published", "claims/c-e1.toml"), self.lint())
 
+    def test_source_index_published_may_be_a_partial_date(self) -> None:
+        # A source that shows only its month keeps that precision in the index.
+        index = self.package / "sources" / "index.toml"
+        text = index.read_text(encoding="utf-8")
+        index.write_text(
+            text.replace('published = "2026-12-01"', 'published = "2026-12"'),
+            encoding="utf-8",
+        )
+        self.assertEqual(self.lint(with_baseline=False), [])
+
+        index.write_text(
+            text.replace('published = "2026-12-01"', 'published = "December"'),
+            encoding="utf-8",
+        )
+        self.assertIn(("field-type", "sources/index.toml"), self.lint(False))
+
     def test_questions_with_equal_action_group_are_ordered_by_value(self) -> None:
         replace_in_file(
             self.package,

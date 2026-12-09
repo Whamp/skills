@@ -73,8 +73,9 @@ and the first line of `forecast-log.jsonl` is the prior with
 - Add a `[[gap]]` for every source that is paid, blocked or unread. Leave
   paywalls and logins alone.
 
-**Complete when** every source in the pile has claims or a named gap, and the
-checker reports no quote, number or source error.
+**Complete when** every source in the pile was read in full or is named in a
+gap, each source that bears on the question has claims, and the checker
+reports no quote, number or source error.
 
 ## 5. Build the argument
 
@@ -84,7 +85,8 @@ the decision, each with its defeaters
 [assumptions and signposts](viewkit/assumptions-and-questions.md)).
 
 Then run one **adversary**: an agent that receives the raw sources and the
-claims, without your reasoning, and does a short seller's work. It looks for a
+claim files, without your notes or any probabilities, and does a short
+seller's work. It looks for a
 claim that its quote does not support, a number that does not reconcile, a
 source with a stake that the view trusts too much, and the strongest missing
 counter-argument. Record each finding as a defeater or fix the claim.

@@ -36,6 +36,17 @@ Do this before you read the case argument, so the argument cannot shape it.
 3. Record the result in `[base_rate]` and as the first log entry, with
    `"basis": "base-rate"`.
 
+State the prior for each scenario **as its resolution rule measures it**. A
+reference class may say "most booms ended in a bust", while the rule asks for
+a capex fall or a vacancy level by a date. Say how the class outcome maps onto
+the rule's measure and date, and lower the prior for a rule that is narrower
+or earlier than the class outcome.
+
+A binary forecast gets a base rate too when its history can be counted (for
+example how often the series moved that far in past windows of the same
+length). When no class can be counted, tell the forecasters so; each one then
+states its own base rate first.
+
 A small or loosely matched reference class is still worth more than none. Say
 how many cases it has, and add a defeater of kind `selection` or `segment` to
 the base-rate claim when the match is loose.
