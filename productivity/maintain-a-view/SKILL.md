@@ -24,7 +24,8 @@ directory, which holds the checker and the documents. Read
 End on exactly one, and say which:
 
 - **unchanged**: every new source was read; none touched a claim, a reading or
-  a forecast. The pass is logged; nothing else in the package changes.
+  a forecast. The pass is logged, and a new source that no corpus holds is
+  saved and indexed; nothing else in the package changes.
 - **updated**: one commit of changes that the checker accepts.
 - **blocked**: the pass could not finish. Restore the package to its state
   before the pass, commit nothing, and say exactly what blocked it.
@@ -47,8 +48,8 @@ change the package, never the checker or its tolerance.
 1. **Gather what is new.** Three lists:
    - sources published or ingested after the last `evidence_horizon` that bear
      on the question (the adapter's command, plus any the owner handed you);
-   - forecasts whose `resolution_date` has passed;
-   - assumptions whose `next_reading` is due.
+   - forecasts whose `resolution_date` is today or earlier;
+   - assumptions whose `next_reading` is today or earlier.
 
    All three empty: skip to step 8 with outcome `unchanged`.
 
@@ -78,11 +79,17 @@ change the package, never the checker or its tolerance.
    bears on no claim changes nothing but the index.
 
 4. **Take readings and resolve forecasts.** For each due signpost, record the
-   reading with its evidence claim and set the next date. When a reading meets
+   reading with its evidence claim and set the next date. A new source that
+   states a signpost's value is a reading whenever it arrives: record it in
+   this pass, even when `next_reading` is later. When a reading meets
    its trigger, set `fired_pass` and `status = "broken"`. A reading that
    cannot be taken moves the date and adds a `[[gap]]`. For each due forecast,
    apply its `resolution_rule` to its `resolution_source`, record the outcome
-   with an evidence claim, and delete the open questions that named it. When
+   with an evidence claim, and delete the open questions that named it. An
+   event that did not happen has no source to quote: resolve it without a
+   claim, and name in its last log entry the sources you checked. A forecast
+   whose `resolution_source` published nothing is `void`; delete its
+   questions the same way. When
    that leaves a vulnerable assumption with no open question, register the
    next forecast for its signpost in the same pass.
 
@@ -96,8 +103,10 @@ change the package, never the checker or its tolerance.
 6. **Re-forecast.** For each stale forecast: when a claim it rests on changed
    its statement or status, run the panel again with the brief and the current
    claims; when only a defeater or a supporting figure changed, log an
-   `update` entry with the reason. A resolved forecast is finished and is
-   never stale.
+   `update` entry with the reason. An `update` entry keeps the last
+   probability, unless a resolved question's conditional probabilities give
+   the new one; any other move needs the panel. A resolved forecast is
+   finished and is never stale.
    Recompute each open question's three probabilities against the new scenario
    probabilities, add questions from new panel disagreement, and reorder.
    Run `view_score.py score <package>` when a forecast resolved.
@@ -115,7 +124,8 @@ change the package, never the checker or its tolerance.
    says.
 
 9. **Tell the owner, or stay quiet.** When `interrupt` is true, send the
-   owner the `## What changed` section and the action a fired trigger names.
+   owner the `## What changed` section and the action a fired trigger names,
+   the way the adapter says. With no way named, lead your report with them.
    When it is false, the pass line is the whole report.
 
 ## Triage
