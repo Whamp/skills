@@ -105,7 +105,7 @@ quote = '''signed large-load agreements of 205 GW'''
 stake = "Sell-side credit research; no disclosed position."
 
 [clocks]
-event = "2026-09-30"             # the latest date the statement describes, or "unknown"
+event = "2026-09-30"             # the latest date the statement describes, or "unknown"; "2026-09" counts as its last day
 published = "2026-12-08"
 retrieved = "2026-12-09"
 ```

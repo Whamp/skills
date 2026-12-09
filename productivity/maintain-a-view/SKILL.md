@@ -52,20 +52,27 @@ change the package, never the checker or its tolerance.
 
    All three empty: skip to step 8 with outcome `unchanged`.
 
-2. **Source wave.** One read-only reader per new source, run together. Each
-   reads the whole source and returns, for every claim the source bears on:
+2. **Source wave.** One read-only reader per new source, run together. Short
+   sources may share a reader. A reader reads the whole source; for a very
+   long one it reads every section that bears on the question and says which
+   sections it skipped. Each returns, for every claim the source bears on:
    `supports`, `contradicts`, `narrows` or `updates a reading`, with the
    verbatim quote and its location. A reader also returns "bears on no claim"
    when that is what it found. Readers never edit the package and never see the
    current probabilities.
 
 3. **Record the evidence.** Snapshot sources that no corpus holds and add them
-   to `sources/index.toml` with `first_pass`. For each finding, write a new
-   evidence claim. Then change the claim it touches:
-   - `contradicts`: add a defeater of kind `counter` that names the new claim,
-     and set the status to `contested` or `broken` on the evidence;
+   to `sources/index.toml` with `first_pass`. Write one evidence claim for each
+   distinct fact that changes a claim, a reading or a forecast. A fact that
+   several sources repeat gets one claim, from the source closest to its
+   origin. Then change the claim it touches:
+   - `contradicts`: add a defeater of kind `counter` that names the new claim.
+     The claim still holds while its support outweighs the new evidence. Set
+     it to `contested` when the two are about equal, and to `broken` when the
+     evidence shows it false;
    - `narrows`: accept the defeater and narrow the statement;
-   - `supports`: answer an open defeater when the new claim answers it.
+   - `supports`: answer an open defeater when the new claim answers it. Support
+     that answers no defeater needs no new claim.
 
    Each changed claim gets `changed_pass` set to this pass. A source that
    bears on no claim changes nothing but the index.
@@ -75,7 +82,9 @@ change the package, never the checker or its tolerance.
    its trigger, set `fired_pass` and `status = "broken"`. A reading that
    cannot be taken moves the date and adds a `[[gap]]`. For each due forecast,
    apply its `resolution_rule` to its `resolution_source`, record the outcome
-   with an evidence claim, and delete the open questions that named it.
+   with an evidence claim, and delete the open questions that named it. When
+   that leaves a vulnerable assumption with no open question, register the
+   next forecast for its signpost in the same pass.
 
 5. **Re-derive what went stale.** Run `view_graph.py stale <package>`. For
    each stale claim, read its dependencies as they now are and decide again:
@@ -84,9 +93,11 @@ change the package, never the checker or its tolerance.
    Repeat until the command lists nothing. A claim whose dependency is broken
    cannot hold: narrow it, contest it or break it.
 
-6. **Re-forecast.** For each stale forecast: when a conclusion it rests on
-   changed, run the panel again with the brief and the current claims; when
-   only supporting detail changed, log an `update` entry with the reason.
+6. **Re-forecast.** For each stale forecast: when a claim it rests on changed
+   its statement or status, run the panel again with the brief and the current
+   claims; when only a defeater or a supporting figure changed, log an
+   `update` entry with the reason. A resolved forecast is finished and is
+   never stale.
    Recompute each open question's three probabilities against the new scenario
    probabilities, add questions from new panel disagreement, and reorder.
    Run `view_score.py score <package>` when a forecast resolved.

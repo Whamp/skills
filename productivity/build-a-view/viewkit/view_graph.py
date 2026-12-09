@@ -173,7 +173,8 @@ def find_stale_items(package: ViewPackage) -> list[StaleItem]:
                 )
     for forecast in package.forecasts.values():
         latest = package.latest_log_entry(forecast.id)
-        if latest is None:
+        # A resolved or void forecast is finished: new evidence cannot move it.
+        if latest is None or forecast.status != "open":
             continue
         for dependency_id in forecast.depends_on:
             dependency = package.claims.get(dependency_id)

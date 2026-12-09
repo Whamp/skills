@@ -120,6 +120,17 @@ class StalenessTests(GraphTestCase):
             )
         self.assertEqual(self.stale_pairs(), set())
 
+    def test_resolved_forecast_is_never_stale(self) -> None:
+        # f-binary resolved in pass 1; a later change to c-e1 cannot move it.
+        advance_to_pass_two(self.package, changed_claims=["c-e1"])
+        set_claim_passes(self.package, "c-e1", changed=2, derived=2)
+        forecasts = self.package / "forecasts.toml"
+        text = forecasts.read_text(encoding="utf-8")
+        binary_at = text.index('id = "f-binary"')
+        resolved = text[binary_at:].replace('status = "open"', 'status = "resolved"', 1)
+        forecasts.write_text(text[:binary_at] + resolved, encoding="utf-8")
+        self.assertEqual(self.stale_pairs(), {("claim", "c-i1", "c-e1")})
+
 
 class UnusedEvidenceTests(GraphTestCase):
     def test_valid_package_uses_every_evidence_claim(self) -> None:

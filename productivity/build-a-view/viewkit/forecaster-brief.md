@@ -1,7 +1,9 @@
 # Forecaster brief
 
 Give this brief to each panel forecaster, word for word, followed by the
-material. A forecaster is a fresh model call or subagent. It sees the
+material: the question with its rule, the base rate, and every claim the
+forecast reaches through `depends_on` (evidence, inferences and assumptions,
+with their defeaters). A forecaster is a fresh model call or subagent. It sees the
 question, the base rate and the checked claims. It does not see the source
 documents, the other forecasters, the current probabilities, or your opinion.
 
