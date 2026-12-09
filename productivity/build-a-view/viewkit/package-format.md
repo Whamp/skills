@@ -328,7 +328,9 @@ how = ""                         # required for acquire: where the answer can be
 - **[lint]** `interrupt` of the last pass is true exactly when it is pass 1,
   or `triggers` is true and `fired_triggers` is not empty, or some scenario's
   probability differs by at least `probability_move` from its value at the
-  end of the last earlier pass with `interrupt` true.
+  end of the last earlier pass with `interrupt` true, or the scenario forecast
+  was replaced since that pass (the old one is `void` and `[base_rate].forecast`
+  names a new one).
   `view_graph.py interrupt <package>` computes it.
 
 ## sources/index.toml

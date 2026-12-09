@@ -267,7 +267,8 @@ def compute_interrupt(package: ViewPackage) -> InterruptDecision | None:
 
     True when it is pass 1; or [interrupt].triggers is true and fired_triggers
     is not empty; or some scenario moved by at least probability_move since the
-    end of the last earlier pass whose interrupt was true.
+    end of the last earlier pass whose interrupt was true; or the scenario
+    forecast was replaced since that pass.
     """
     if not package.passes or package.view is None:
         return None
@@ -283,6 +284,11 @@ def compute_interrupt(package: ViewPackage) -> InterruptDecision | None:
         reference_pass = earlier[-1].pass_number
         reference = scenario_probabilities_at_end_of_pass(package, reference_pass)
         move = package.view.probability_move
+        if reference is None:
+            # No earlier entry to compare with: the scenarios were redefined.
+            reasons.append(
+                f"the scenario forecast was replaced after pass {reference_pass}"
+            )
         for scenario, probability in sorted(current.items()):
             before = (reference or {}).get(scenario)
             if before is not None and abs(probability - before) >= move - 1e-9:

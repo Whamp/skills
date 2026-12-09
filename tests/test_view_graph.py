@@ -161,6 +161,33 @@ class AssumptionAndInterruptTests(GraphTestCase):
         self.assertEqual(code, 0)
         self.assertIn("interrupt: true", output)
 
+    def test_replaced_scenario_forecast_interrupts(self) -> None:
+        # Pass 2 redefines the scenarios: the current scenario forecast has no
+        # pass-1 entry to compare with, so the owner must be told.
+        advance_to_pass_two(self.package)
+        log = self.package / "forecast-log.jsonl"
+        text = log.read_text(encoding="utf-8")
+        log.write_text(
+            text.replace('"forecast": "f-scenarios"', '"forecast": "f-old"'),
+            encoding="utf-8",
+        )
+        append_jsonl(
+            self.package,
+            "forecast-log.jsonl",
+            {
+                "forecast": "f-scenarios",
+                "date": "2026-12-16",
+                "pass": 2,
+                "basis": "base-rate",
+                "p": {"glut": 0.45, "split": 0.35, "shortage": 0.20},
+                "reason": "Prior under the new rule.",
+            },
+        )
+        package = view_package.load_view_package(self.package)
+        decision = view_graph.compute_interrupt(package)
+        self.assertTrue(decision.expected)
+        self.assertIn("replaced after pass 1", decision.reasons[0])
+
     def test_scenario_move_of_probability_move_interrupts(self) -> None:
         advance_to_pass_two(self.package)
 
