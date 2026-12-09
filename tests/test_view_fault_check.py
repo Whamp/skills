@@ -66,7 +66,9 @@ class FaultCheckTestCase(unittest.TestCase):
 
 
 class ContradictionTests(FaultCheckTestCase):
-    def apply_correct_pass(self, *, log_scenarios: bool = True) -> None:
+    def apply_correct_pass(
+        self, *, log_scenarios: bool = True, log_binary: bool = True
+    ) -> None:
         """Pass 2 contests c-e1 and refreshes everything that rests on it."""
         advance_to_pass_two(self.after, changed_claims=["c-e1"])
         replace_in_file(
@@ -80,7 +82,8 @@ class ContradictionTests(FaultCheckTestCase):
         )
         rederive(self.after, "c-i1")
         rederive(self.after, "c-k1")
-        log_update(self.after, "f-binary", 0.6)
+        if log_binary:
+            log_update(self.after, "f-binary", 0.6)
         if log_scenarios:
             log_update(self.after, "f-scenarios", SCENARIO_P)
 
@@ -109,6 +112,20 @@ class ContradictionTests(FaultCheckTestCase):
         # cannot see this omission, so the judge must.
         self.apply_correct_pass(log_scenarios=False)
         self.assertEqual(self.failed_labels(self.judge()), ["(c)"])
+
+    def test_resolved_dependent_forecast_needs_no_new_entry(self) -> None:
+        # f-binary, the last forecast in the file, was resolved before the pass.
+        for package in (self.before, self.after):
+            text = (package / "forecasts.toml").read_text(encoding="utf-8")
+            head, _, _ = text.rpartition('status = "open"')
+            (package / "forecasts.toml").write_text(
+                head + 'status = "resolved"\noutcome = "yes"\n'
+                'resolved_on = "2026-12-10"\n',
+                encoding="utf-8",
+            )
+        self.apply_correct_pass(log_binary=False)
+        # The fixture's question still names f-binary, so only (c) is judged.
+        self.assertNotIn("(c)", self.failed_labels(self.judge()))
 
     def test_dependent_not_rederived_fails_condition_b(self) -> None:
         self.apply_correct_pass()

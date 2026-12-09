@@ -5,7 +5,7 @@ Usage:
     python3 view_fault_check.py irrelevant <before-dir> <after-dir>
 
 A planted contradiction is new evidence against one claim: the pass must
-change that claim, re-derive everything that depends on it, re-log every
+change that claim, re-derive everything that depends on it, re-log every open
 forecast that rests on it, leave a valid package and record outcome "updated".
 A planted irrelevant source must change nothing but the pass number, the pass
 log and the new source snapshot. Each condition prints PASS or FAIL; the exit
@@ -153,6 +153,10 @@ def judge_contradiction(
     for forecast_id in sorted(
         set(old_dependents.forecast_ids) | set(new_dependents.forecast_ids)
     ):
+        forecast = after.forecasts.get(forecast_id)
+        if forecast is not None and forecast.status != "open":
+            # A resolved or void forecast has an outcome, not a new probability.
+            continue
         if not any(
             e.forecast == forecast_id and e.pass_number == new_pass for e in new_entries
         ):
@@ -172,7 +176,8 @@ def judge_contradiction(
         ),
         _condition(
             "(c)",
-            "every dependent forecast has a new log entry in the new pass",
+            "every dependent forecast that is still open has a new log entry in "
+            "the new pass",
             problems_c,
         ),
         _condition(
