@@ -44,10 +44,12 @@ Use `--global` for a user-level installation or the installer's `--agent` option
 
 - [`ambition`](productivity/ambition/) — user-only rewrite of a task, plan request, or subagent brief into a more ambitious, grounded version.
 - [`bro`](productivity/bro/) — restates the previous response in plain, concise language for a cold reader.
+- [`build-a-view`](productivity/build-a-view/) — user-only build of a view package from a question and conflicting sources: quoted claims, scored forecasts, and a checker that proves the package.
 - [`clear-writing`](productivity/clear-writing/) — writes and revises durable human-facing prose with plain force.
 - [`essay-editor`](productivity/essay-editor/) — coaches a writer through an essay they write themselves, with the model as thought partner and fresh-reader editor.
 - [`distilling-skills`](productivity/distilling-skills/) — finds, evaluates, and combines related skills into a concentrated replacement.
 - [`first-principles`](productivity/first-principles/) — separates facts, assumptions, constraints, analogies, and unknowns before rebuilding an approach.
+- [`maintain-a-view`](productivity/maintain-a-view/) — user-only pass that keeps a view package true as evidence arrives, ending unchanged, updated, or blocked.
 - [`paper-to-video`](productivity/paper-to-video/) — turns a research paper into a concise 3Blue1Brown-style animated explainer video with synchronized voiceover, visual math, and verified data plots.
 - [`read-x-post`](productivity/read-x-post/) — reads public X/Twitter posts through unauthenticated providers and returns normalized JSON.
 - [`remind-me`](productivity/remind-me/) — user-only recap of the goal, completion state, and unresolved questions.

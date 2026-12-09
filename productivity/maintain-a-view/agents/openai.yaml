@@ -1,0 +1,6 @@
+interface:
+  display_name: "Maintain a view"
+  short_description: "Run one upkeep pass over a view package"
+  default_prompt: "Use $maintain-a-view to run one pass over this view package."
+policy:
+  allow_implicit_invocation: false

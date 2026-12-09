@@ -1,0 +1,6 @@
+interface:
+  display_name: "Build a view"
+  short_description: "Build a checkable view package from conflicting sources"
+  default_prompt: "Use $build-a-view to build a view package for this question from these sources."
+policy:
+  allow_implicit_invocation: false
