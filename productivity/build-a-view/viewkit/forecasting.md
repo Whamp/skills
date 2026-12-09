@@ -31,6 +31,12 @@ change the measure, the level or the date until each side would accept it.
 Measure where each side says the change will show first, and record what the
 rule cannot see as a defeater on the conclusion.
 
+The rule shapes the numbers. When a change of rule alone moves a scenario by
+more than `probability_move`, say so in the reader view, and keep the rule
+out of the argument: a conclusion or a stance rests on claims, never on "the
+rule makes this unlikely". The owner settles the rule; each change of rule
+voids the forecast and restarts its record.
+
 ## Start from the base rate
 
 Do this before you read the case argument, so the argument cannot shape it.
