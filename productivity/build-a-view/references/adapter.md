@@ -1,0 +1,24 @@
+# Project adapter
+
+A **project adapter** is a short project-local document, usually a skill, that
+tells build-a-view and maintain-a-view how this project works. Without one,
+the skills still work: every source is snapshotted into the package.
+
+An adapter states:
+
+- **Views root**: the directory that holds view packages, and where the
+  viewkit copy lives (default `<views-root>/.viewkit/`).
+- **Corpus**: the value of `corpus_root`, the command that searches evidence,
+  how to restrict it to a publication date, and how a result maps to
+  `[source]` fields (`id`, `path`, `location`) and to `[clocks]`.
+- **New sources**: the command that lists sources published or ingested after
+  a date. maintain-a-view uses it to find what is new since the last
+  `evidence_horizon`.
+- **Data**: the stores that resolve forecasts and take signpost readings, and
+  how to read them as of a past date.
+- **Panel**: the command that runs independent forecasters, if the project has
+  one.
+- **Rules**: what a view may and may not say or do in this project (for
+  example "a view is a judgment, never an instrument recommendation"), what
+  must not be copied into the repository, and how changes are committed.
+- **Gaps**: sources known to be out of reach, so each view names them.

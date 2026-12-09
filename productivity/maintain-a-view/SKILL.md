@@ -1,0 +1,119 @@
+---
+name: maintain-a-view
+description: One pass that keeps a view package true. It reads what is new, re-derives what went stale, resolves and scores forecasts, and ends unchanged, updated or blocked with at most one commit.
+disable-model-invocation: true
+license: MIT
+---
+
+# Maintain a view
+
+A view rots when the world moves. This skill is one **pass** over a view
+package that `build-a-view` made: it reads the evidence that arrived since the
+last pass, changes the claims that the evidence touches, re-derives everything
+that depended on them, resolves forecasts that came due, and tells the owner
+only when something that matters changed.
+
+The package format is the contract. `view.toml` names the `viewkit`
+directory, which holds the checker and the documents. Read
+`package-format.md` there before your first pass. Its neighbours
+(`claims-and-defeaters.md`, `assumptions-and-questions.md`, `forecasting.md`,
+`forecaster-brief.md`) say how to write each part.
+
+## Outcomes
+
+End on exactly one, and say which:
+
+- **unchanged**: every new source was read; none touched a claim, a reading or
+  a forecast. The pass is logged; nothing else in the package changes.
+- **updated**: one commit of changes that the checker accepts.
+- **blocked**: the pass could not finish. Restore the package to its state
+  before the pass, commit nothing, and say exactly what blocked it.
+
+## Edit scope
+
+Edit only the view package. A corpus error, a broken data store or a checker
+defect is reported to the owner and left as found. The checker is the judge:
+change the package, never the checker or its tolerance.
+
+## Pass
+
+0. **Locate and snapshot.** Find the package (`view.toml` with
+   `status = "active"`) and the checker at its `viewkit` path. Find the project
+   adapter for the evidence, data and commit commands. Run the checker: with
+   errors before you start, the outcome is `blocked` unless the only errors are
+   readings that came due. Copy the package to a temporary **baseline**
+   directory. Set `pass` in `view.toml` to the next number.
+
+1. **Gather what is new.** Three lists:
+   - sources published or ingested after the last `evidence_horizon` that bear
+     on the question (the adapter's command, plus any the owner handed you);
+   - forecasts whose `resolution_date` has passed;
+   - assumptions whose `next_reading` is due.
+
+   All three empty: skip to step 8 with outcome `unchanged`.
+
+2. **Source wave.** One read-only reader per new source, run together. Each
+   reads the whole source and returns, for every claim the source bears on:
+   `supports`, `contradicts`, `narrows` or `updates a reading`, with the
+   verbatim quote and its location. A reader also returns "bears on no claim"
+   when that is what it found. Readers never edit the package and never see the
+   current probabilities.
+
+3. **Record the evidence.** Snapshot sources that no corpus holds and add them
+   to `sources/index.toml` with `first_pass`. For each finding, write a new
+   evidence claim. Then change the claim it touches:
+   - `contradicts`: add a defeater of kind `counter` that names the new claim,
+     and set the status to `contested` or `broken` on the evidence;
+   - `narrows`: accept the defeater and narrow the statement;
+   - `supports`: answer an open defeater when the new claim answers it.
+
+   Each changed claim gets `changed_pass` set to this pass. A source that
+   bears on no claim changes nothing but the index.
+
+4. **Take readings and resolve forecasts.** For each due signpost, record the
+   reading with its evidence claim and set the next date. When a reading meets
+   its trigger, set `fired_pass` and `status = "broken"`. A reading that
+   cannot be taken moves the date and adds a `[[gap]]`. For each due forecast,
+   apply its `resolution_rule` to its `resolution_source`, record the outcome
+   with an evidence claim, and delete the open questions that named it.
+
+5. **Re-derive what went stale.** Run `view_graph.py stale <package>`. For
+   each stale claim, read its dependencies as they now are and decide again:
+   does the statement still follow? Set `derived_pass`. When the statement or
+   status changes, set `changed_pass` too; that makes the next layer stale.
+   Repeat until the command lists nothing. A claim whose dependency is broken
+   cannot hold: narrow it, contest it or break it.
+
+6. **Re-forecast.** For each stale forecast: when a conclusion it rests on
+   changed, run the panel again with the brief and the current claims; when
+   only supporting detail changed, log an `update` entry with the reason.
+   Recompute each open question's three probabilities against the new scenario
+   probabilities, add questions from new panel disagreement, and reorder.
+   Run `view_score.py score <package>` when a forecast resolved.
+
+7. **Rewrite the reader view.** Lead `## What changed` with this pass: what
+   arrived, which claims moved, the probabilities before and after, any fired
+   trigger and its action, and the score of any resolved forecast.
+
+8. **Close the pass.** Append the pass line to `passes.jsonl` with the
+   outcome, the new `evidence_horizon`, and `interrupt` as
+   `view_graph.py interrupt <package>` computes it. Run
+   `view_lint.py <package> --baseline <baseline>` until it reports zero
+   errors. For `unchanged`, only `view.toml`'s pass number, `passes.jsonl` and
+   the source index differ from the baseline. Commit once, the way the adapter
+   says.
+
+9. **Tell the owner, or stay quiet.** When `interrupt` is true, send the
+   owner the `## What changed` section and the action a fired trigger names.
+   When it is false, the pass line is the whole report.
+
+## Triage
+
+- New evidence against a claim is **view drift**: fix the view in this pass.
+- A quote that no longer occurs in its source means the source changed:
+  re-read the source, replace or break the claim, and say so in the pass line.
+- A source out of reach is a **gap**: name it; leave paywalls and logins alone.
+- A wrong record in the corpus, a failing data store or a checker defect is
+  **not yours**: report it and leave it as found.
+- The view's `decision_date` has passed, or the owner retired it: set
+  `status = "retired"`, log the pass, and stop scheduling passes for it.

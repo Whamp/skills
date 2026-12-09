@@ -1,0 +1,78 @@
+# Forecasting in a view
+
+How to write forecasts that can be scored, start them from a base rate, and
+combine several independent forecasters. Field names follow
+[package-format.md](package-format.md).
+
+## Write a question that resolves
+
+A forecast is useful only when a stranger could decide later whether it came
+true. Each entry in `forecasts.toml` therefore states:
+
+- **the event** in one sentence, with a number and a unit where it has one;
+- **the date** on which it is decided (`resolution_date`);
+- **the source** that decides it (`resolution_source`): a named series, filing
+  or publication that will exist on that date;
+- **the rule** (`resolution_rule`): how to read the source, including what
+  happens when the source is revised, missing or ambiguous.
+
+Test: give the rule to someone who has not read the view. If they would need
+to ask you a question to resolve it, rewrite it.
+
+The **scenarios** are one categorical forecast. Give each scenario a measurable
+outcome at a date, make them exclusive, and make "none of the others" a scenario
+so that they are exhaustive.
+
+## Start from the base rate
+
+Do this before you read the case argument, so the argument cannot shape it.
+
+1. Name a **reference class**: past cases of the same kind (for example
+   "capital-spending booms in new infrastructure since 1990", or "30-day
+   changes in this series since 2000").
+2. Count: how many cases, and in how many did each scenario happen. Use data,
+   not memory, when data exists. Write each count as an evidence claim with a
+   quote, like any other claim.
+3. Record the result in `[base_rate]` and as the first log entry, with
+   `"basis": "base-rate"`.
+
+A small or loosely matched reference class is still worth more than none. Say
+how many cases it has, and add a defeater of kind `selection` or `segment` to
+the base-rate claim when the match is loose.
+
+## Run a panel of independent forecasters
+
+One forecaster is noisy. Several independent ones, combined, are measurably
+more accurate, and the points where they disagree are the view's real open
+questions.
+
+- Run at least five forecasters. Each starts with only the brief in
+  [forecaster-brief.md](forecaster-brief.md), the question with its resolution
+  rule, the base rate, and the claims with their types, stakes, dates and
+  defeaters. A forecaster never sees another forecaster's answer, the reader
+  view, or an earlier probability.
+- Use subagents where the harness has them, or the panel command that the
+  project adapter names. Where a second model family is available, give it some
+  of the seats.
+- Combine binary answers by the mean in log-odds, after clipping each to
+  [0.01, 0.99]. Combine categorical answers by the normalized geometric mean,
+  after flooring each probability at 0.01. Record every run in the log entry's
+  `runs`. The checker recomputes the combination.
+- Keep each forecaster's reasons. Where two runs differ by 0.05 or more on a
+  scenario, the reasons name a candidate open question (see
+  [assumptions-and-questions.md](assumptions-and-questions.md)).
+
+## Score and learn
+
+- `view_score.py score <package>...` gives the Brier score of every resolved
+  forecast and a calibration table. Brier score for a binary forecast is
+  `(p - outcome)^2`: 0 is perfect, 0.25 is what always answering 50% earns.
+- Compare with the base rate: a view that does not beat its own prior on
+  resolved forecasts is adding noise.
+- When at least 30 forecasts have resolved across the project's views, read
+  the calibration table. If forecasts near 80% come true about 65% of the time,
+  say so in each reader view and pull new forecasts toward 50% by that much.
+  With fewer resolved forecasts, the table is noise; do not adjust.
+- Forecast horizons beyond about five years have little measured skill. For a
+  long question, register nearer signposts that resolve within one or two
+  years, and score those.
