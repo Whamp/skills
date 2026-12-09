@@ -75,9 +75,9 @@ Ids start with `c-`.
 Fields that every claim has:
 
 ```toml
-id = "c-interconnect-queue-205gw"
+id = "c-interconnect-queue-120gw"
 kind = "evidence"
-statement = "Utilities report 205 GW of signed large-load agreements."
+statement = "Utilities report 120 GW of signed large-load agreements."
 status = "holds"                 # holds | contested | broken
 changed_pass = 1                 # pass that last changed the statement, the status or the defeaters
 derived_pass = 1                 # pass that last checked this claim (see Staleness)
@@ -99,9 +99,9 @@ interested = false               # true when the source gains if the reader beli
 
 [source]
 id = "source:direct-pdf:pdf-sha256:..."   # identity in the corpus, or an id from sources/index.toml
-path = "research/extracts/creditsights/2026/....md"   # text file; relative to corpus_root, or "sources/<file>" inside the package
+path = "research/extracts/<publisher>/2026/....md"   # text file; relative to corpus_root, or "sources/<file>" inside the package
 location = "page 3"
-quote = '''signed large-load agreements of 205 GW'''
+quote = '''signed large-load agreements of 120 GW'''
 stake = "Sell-side credit research; no disclosed position."
 
 [clocks]

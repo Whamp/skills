@@ -19,11 +19,11 @@ Ask these questions in order. Take the first answer that is yes.
 2. Did the source count or observe it (a price index, a filing, a ledger)? Use `measured`.
 3. Did the source compute it from a model or from its own assumptions, including its own reading of data? Use `estimate`.
 4. Does the source repeat what another party said or disclosed? Use `reported`.
-Example: utilities disclosed 205 GW of signed load, and CreditSights repeats it: `reported`. CreditSights divides by 1.2 to get 171 GW of compute: `estimate`.
+Example: utilities disclosed 120 GW of signed load, and a broker's report repeats it: `reported`. The broker divides by 1.2 to get 100 GW of compute: `estimate`.
 
 ## 3. State the source's stake
 
-Write `stake` for every evidence claim: who the source is, what it sells and to whom, and any disclosed position. Write "none known" when there is none. Set `interested = true` when the source gains if the reader believes this claim: it holds the asset, sells the product, or is reporting on itself. Then add a defeater with `kind = "stake"`. Examples: SALP holds Anthropic, so SALP's figures for Anthropic are interested. A lab's report of its own progress is interested. CreditSights sells research and holds no positions, so its counts are not.
+Write `stake` for every evidence claim: who the source is, what it sells and to whom, and any disclosed position. Write "none known" when there is none. Set `interested = true` when the source gains if the reader believes this claim: it holds the asset, sells the product, or is reporting on itself. Then add a defeater with `kind = "stake"`. Examples: a fund holds shares in a lab, so the fund's figures for that lab are interested. A lab's report of its own progress is interested. A firm that sells research and holds no positions gains nothing from its counts, so they are not.
 
 ## 4. Write inferences, assumptions and conclusions
 
