@@ -665,7 +665,7 @@ RULE_MUTATIONS: dict[str, RuleMutation] = {
     # it stale unless re-deriving c-i1 changed c-i1.
     "model-output-not-dependent": RuleMutation(
         write_models(MODEL_INDEX.replace('outputs = ["c-i1"]', 'outputs = ["c-k1"]')),
-        "claims/c-k1.toml",
+        "models/index.toml",
     ),
     "reading-log-line-invalid": RuleMutation(
         write_reading_log(reading_log_line(source=" ")), "reading-log.jsonl:1"
@@ -1105,6 +1105,13 @@ class OptionalRecordTests(ViewPackageTestCase):
     def test_a_model_index_that_describes_every_script_lints_clean(self) -> None:
         write_models()(self.package)
         (self.package / "models" / "README.md").write_text("Notes.\n")
+        (self.package / "models" / "report.md").write_text("Results.\n")
+        self.assertEqual(self.lint(), [])
+
+    def test_an_input_may_feed_only_one_of_a_scripts_outputs(self) -> None:
+        # c-k1 does not depend on c-e1; c-i1 does.
+        index = MODEL_INDEX.replace('outputs = ["c-i1"]', 'outputs = ["c-i1", "c-k1"]')
+        write_models(index)(self.package)
         self.assertEqual(self.lint(), [])
 
     def test_without_an_index_each_script_is_reported_once(self) -> None:

@@ -278,12 +278,15 @@ def check_source_snapshots(package: ViewPackage) -> list[LintFinding]:
 
 
 def _check_model_files(package: ViewPackage) -> list[LintFinding]:
-    """Every file in models/ has one index entry; every entry's file exists."""
+    """Every script in models/ has one index entry; every entry's file exists.
+
+    Markdown files are notes or reports about the scripts, not scripts.
+    """
     models_dir = package.root / MODELS_DIR
     entries = package.models or []
     findings: list[LintFinding] = []
     for path in sorted(p for p in models_dir.iterdir() if p.is_file()):
-        if path.name in ("index.toml", "README.md"):
+        if path.name == "index.toml" or path.suffix == ".md":
             continue
         count = sum(1 for entry in entries if entry.file == path.name)
         if count != 1:
@@ -309,7 +312,11 @@ def _check_model_files(package: ViewPackage) -> list[LintFinding]:
 
 
 def _check_model_claims(package: ViewPackage) -> list[LintFinding]:
-    """Inputs and outputs exist; outputs are reasoning that depends on inputs."""
+    """Inputs and outputs exist; outputs are reasoning, and each input feeds one.
+
+    A script with several outputs may read an input for only one of them, so an
+    input needs a direct edge to at least one output, not to all of them.
+    """
     findings: list[LintFinding] = []
     for entry in package.models or []:
         subject = f"model {entry.file!r}"
@@ -322,10 +329,9 @@ def _check_model_claims(package: ViewPackage) -> list[LintFinding]:
                         f"{subject} names {claim_id!r}, which is not a claim.",
                     )
                 )
-        for output_id in entry.outputs:
-            output = package.claims.get(output_id)
-            if output is None:
-                continue
+        outputs = [package.claims[i] for i in entry.outputs if i in package.claims]
+        for output in outputs:
+            output_id = output.id
             if output.kind not in ("inference", "conclusion"):
                 findings.append(
                     LintFinding(
@@ -335,21 +341,22 @@ def _check_model_claims(package: ViewPackage) -> list[LintFinding]:
                         "script's result is an inference or a conclusion.",
                     )
                 )
-            missing = [
-                i
-                for i in entry.inputs
-                if i in package.claims and i not in output.graph_dependencies()
-            ]
-            if missing:
-                findings.append(
-                    LintFinding(
-                        "model-output-not-dependent",
-                        output.file,
-                        f"{subject} reads {', '.join(missing)}, but this output "
-                        "does not depend on it; add it to depends_on, so that a "
-                        "change to the input makes the output stale.",
-                    )
+        unused = [
+            i
+            for i in entry.inputs
+            if i in package.claims
+            and not any(i in output.graph_dependencies() for output in outputs)
+        ]
+        if unused:
+            findings.append(
+                LintFinding(
+                    "model-output-not-dependent",
+                    MODELS_INDEX_FILE,
+                    f"{subject} reads {', '.join(unused)}, but none of its outputs "
+                    "depends on it; add it to depends_on of the output it feeds, "
+                    "so that a change to the input makes that output stale.",
                 )
+            )
     return findings
 
 

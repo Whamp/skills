@@ -400,7 +400,8 @@ first_pass = 1                   # the pass that first read this source
 
 Optional. Scripts that compute what an inference or a conclusion states, with
 `models/index.toml` saying what each script reads and what it assumes.
-`README.md` may describe them.
+Markdown files, such as `README.md` or a report a script writes, may describe
+them.
 
 ```toml
 [[model]]
@@ -415,11 +416,12 @@ outputs = ["c-inf-..."] # claims whose statements carry the script's results
   under them: its claim says "under the model's premises", and the brief and
   the digest print the premises beside it.
 - When an input changed, run the script again before you re-derive its outputs.
-- **[lint]** Every file in `models/` other than `index.toml` and `README.md`
-  has exactly one entry, and every entry's `file` exists in `models/`.
+- **[lint]** Every file in `models/` other than `index.toml` and Markdown
+  files has exactly one entry, and every entry's `file` exists in `models/`.
 - **[lint]** `inputs` and `outputs` name existing claims. Each output is an
-  inference or a conclusion and has each input among its dependencies, so a
-  change to an input makes the output stale.
+  inference or a conclusion. Each input is a direct dependency of at least one
+  output, so a change to the input makes the output it feeds stale. A script
+  with several outputs may read an input for only one of them.
 
 ## VIEW.md
 

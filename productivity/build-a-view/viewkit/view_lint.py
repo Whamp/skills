@@ -153,11 +153,11 @@ LINT_RULES: dict[str, str] = {
     "source-listed-missing": "Every sources/index.toml file exists.",
     "source-hash-mismatch": "sha256 matches the file.",
     # models/ and reading-log.jsonl (view_lint_files.py).
-    "model-unindexed": "Every file in models/ has exactly one index entry.",
+    "model-unindexed": "Every script in models/ has exactly one index entry.",
     "model-file-missing": "Every models/index.toml entry names a file in models/.",
     "model-claim-unknown": "A model's inputs and outputs name existing claims.",
     "model-output-kind": "A model output is an inference or a conclusion.",
-    "model-output-not-dependent": "A model output depends on each model input.",
+    "model-output-not-dependent": "Each model input is a dependency of one of its outputs.",
     "reading-log-line-invalid": "A reading-log line names a source; claims >= 0.",
     "view-md-first-heading": "The first second-level heading is What changed.",
     "view-md-too-long": "VIEW.md has at most 900 words.",
