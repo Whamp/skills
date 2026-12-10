@@ -392,6 +392,19 @@ def parse_clock_end(value: object) -> datetime.date | None:
     return None
 
 
+def parse_clock_start(value: object) -> datetime.date | None:
+    """Return the first day a clock date can mean ("2026-09" -> 2026-09-01).
+
+    Accepts YYYY-MM-DD, YYYY-MM and YYYY; returns None for anything else.
+    """
+    end = parse_clock_end(value)
+    if end is None or not isinstance(value, str) or len(value) == 10:
+        return end
+    if len(value) == 7:
+        return end.replace(day=1)
+    return end.replace(month=1, day=1)
+
+
 def _is_iso_date(value: object) -> bool:
     if type(value) is datetime.date:
         return True
@@ -994,7 +1007,8 @@ def _build_reading(record: Mapping[str, object]) -> AssumptionReading | None:
     )
 
 
-def _build_claim(file: str, record: Mapping[str, object]) -> Claim:
+def build_claim(file: str, record: Mapping[str, object]) -> Claim:
+    """Build a Claim from one parsed claim record; bad values read as defaults."""
     return Claim(
         file=file,
         id=_text(record, "id"),
@@ -1151,7 +1165,7 @@ def _load_claims(root: Path, findings: list[LintFinding]) -> dict[str, Claim]:
         if record is None:
             continue
         findings += validate_record_fields(record, CLAIM_FIELDS, relative, "claim")
-        claim = _build_claim(relative, record)
+        claim = build_claim(relative, record)
         if claim.id in claims:
             findings.append(_duplicate_id_finding(relative, "claim", claim.id))
             continue

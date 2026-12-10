@@ -29,6 +29,7 @@ COHERENCE_TOLERANCE = 0.03  # question coherence tolerance
 BINARY_RUN_CLIP = (0.01, 0.99)  # binary runs are clipped before log-odds pooling
 CATEGORICAL_RUN_FLOOR = 0.01  # categorical run probabilities are floored at this
 QUESTION_RUNS_MIN_SPREAD = 0.05  # two runs behind a question differ by this much
+PANEL_MIN_RUNS = 5  # a panel entry lists at least this many runs
 _FLOAT_SLACK = 1e-9
 
 
@@ -265,15 +266,15 @@ def check_scenario_forecast(package: ViewPackage) -> list[LintFinding]:
     return findings
 
 
-def _check_panel_entry(
-    entry: ForecastLogEntry, forecast: Forecast
-) -> list[LintFinding]:
-    if len(entry.runs) < 3:
+def check_panel_entry(entry: ForecastLogEntry, forecast: Forecast) -> list[LintFinding]:
+    """Check one panel log entry: enough valid runs, and p equals their pool."""
+    if len(entry.runs) < PANEL_MIN_RUNS:
         return [
             LintFinding(
                 "panel-runs-too-few",
                 entry.file,
-                f"A panel entry needs at least three runs; it has {len(entry.runs)}.",
+                f"A panel entry needs at least {PANEL_MIN_RUNS} runs; it has "
+                f"{len(entry.runs)}.",
             )
         ]
     findings: list[LintFinding] = []
@@ -347,7 +348,7 @@ def check_forecast_log(package: ViewPackage) -> list[LintFinding]:
             continue
         findings += _check_log_probability(entry.p, forecast, entry.file, "p")
         if entry.basis == "panel":
-            findings += _check_panel_entry(entry, forecast)
+            findings += check_panel_entry(entry, forecast)
     return findings
 
 

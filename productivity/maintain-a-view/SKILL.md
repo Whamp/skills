@@ -17,7 +17,8 @@ The package format is the contract. `view.toml` names the `viewkit`
 directory, which holds the checker and the documents. Read
 `package-format.md` there before your first pass. Its neighbours
 (`claims-and-defeaters.md`, `assumptions-and-questions.md`, `forecasting.md`,
-`forecaster-brief.md`) say how to write each part.
+`forecaster-brief.md`, `reader-brief.md`) say how to write each part, and its
+"Pass tools" section lists the commands a pass uses.
 
 ## Outcomes
 
@@ -25,16 +26,23 @@ End on exactly one, and say which:
 
 - **unchanged**: every new source was read; none touched a claim, a reading or
   a forecast. The pass is logged, and a new source that no corpus holds is
-  saved and indexed; nothing else in the package changes.
+  saved into `sources/` and indexed; nothing else in the package changes.
 - **updated**: one commit of changes that the checker accepts.
 - **blocked**: the pass could not finish. Restore the package to its state
   before the pass, commit nothing, and say exactly what blocked it.
 
 ## Edit scope
 
-Edit only the view package. A corpus error, a broken data store or a checker
+Edit only the view package. This is about what the repository tracks: the
+pass's working files (reader proposals, the decisions file, briefs, panel
+runs) live outside the package, in the working folder the adapter names. A
+corpus error, a broken data store or a checker
 defect is reported to the owner and left as found. The checker is the judge:
 change the package, never the checker or its tolerance.
+
+A pass may also apply review findings when no new source arrived. It may
+replace the scenario forecast only by setting the old one `void` with a
+reason in its last log entry.
 
 ## Pass
 
@@ -42,28 +50,34 @@ change the package, never the checker or its tolerance.
    `status = "active"`) and the checker at its `viewkit` path. Find the project
    adapter for the evidence, data and commit commands. Run the checker: with
    errors before you start, the outcome is `blocked` unless the only errors are
-   readings that came due. Copy the package to a temporary **baseline**
+   readings that came due. When this skill's `viewkit/VERSION` (in
+   build-a-view) is newer than the copy's, copy the kit over and commit that
+   alone first. Copy the package to a temporary **baseline**
    directory. Set `pass` in `view.toml` to the next number.
 
-1. **Gather what is new.** Three lists:
+1. **Gather what is new.** Five lists:
    - sources published or ingested after the last `evidence_horizon` that bear
      on the question (the adapter's command, plus any the owner handed you);
    - forecasts whose `resolution_date` is today or earlier;
-   - assumptions whose `next_reading` is today or earlier.
+   - assumptions whose `next_reading` is today or earlier;
+   - the current value of every signpost that can be read today, taken before
+     any panel runs;
+   - analysis given to the owner since the last pass that is not in the
+     package, each point checked again against its primary source.
 
-   All three empty: skip to step 8 with outcome `unchanged`.
+   When nothing on them changes a claim, a reading or a forecast, skip to
+   step 8 with outcome `unchanged`.
 
-2. **Source wave.** One read-only reader per new source, run together. Short
-   sources may share a reader. A reader reads the whole source; for a very
-   long one it reads every section that bears on the question and says which
-   sections it skipped. Each returns, for every claim the source bears on:
-   `supports`, `contradicts`, `narrows` or `updates a reading`, with the
-   verbatim quote and its location. A reader also returns "bears on no claim"
-   when that is what it found. Readers never edit the package and never see the
-   current probabilities.
+2. **Source wave.** One reader per new source, run together. Short sources
+   may share a reader. Each reader gets `reader-brief.md` and the output of
+   `view_graph.py digest <package>`. Name each reader's model: the adapter's
+   reader model, never just the one you run on. Each reader writes its
+   proposal file in the working folder before it replies.
 
-3. **Record the evidence.** Snapshot sources that no corpus holds and add them
-   to `sources/index.toml` with `first_pass`. Write one evidence claim for each
+3. **Record the evidence.** Run `view_apply.py check` on the proposals.
+   Decide each proposed item, write the decisions file, and run
+   `view_apply.py apply`; it adds the accepted items and the saved sources,
+   and stamps the passes. Accept one evidence claim for each
    distinct fact that changes a claim, a reading or a forecast. A fact that
    several sources repeat gets one claim, from the source closest to its
    origin. Then change the claim it touches:
@@ -82,7 +96,8 @@ change the package, never the checker or its tolerance.
    reading with its evidence claim and set the next date. A new source that
    states a signpost's value is a reading whenever it arrives: record it in
    this pass, even when `next_reading` is later. When a reading meets
-   its trigger, set `fired_pass` and `status = "broken"`. A reading that
+   its trigger, set `fired_pass` and `status = "broken"` (`view_apply.py
+   apply` does this for a reading it records). A reading that
    cannot be taken moves the date and adds a `[[gap]]`. For each due forecast,
    apply its `resolution_rule` to its `resolution_source`, record the outcome
    with an evidence claim, and delete the open questions that named it. An
@@ -100,33 +115,43 @@ change the package, never the checker or its tolerance.
    Repeat until the command lists nothing. A claim whose dependency is broken
    cannot hold: narrow it, contest it or break it.
 
+   Finish every change to claims and readings before the first panel run. A
+   claim changed after a panel ran makes that forecast stale again in the
+   same pass.
+
 6. **Re-forecast.** For each stale forecast: when a claim it rests on changed
    its statement or status, run the panel again with the brief and the current
    claims; when only a defeater or a supporting figure changed, log an
    `update` entry with the reason. An `update` entry keeps the last
    probability, unless a resolved question's conditional probabilities give
    the new one; any other move needs the panel. A resolved forecast is
-   finished and is never stale.
+   finished and is never stale. `view_graph.py brief <package> <forecast-id>`
+   prints each forecaster's material, and `view_score.py pool` combines the
+   runs into the log line.
    Recompute each open question's three probabilities against the new scenario
    probabilities, add questions from new panel disagreement, and reorder.
    Run `view_score.py score <package>` when a forecast resolved.
 
 7. **Rewrite the reader view.** Lead `## What changed` with this pass: what
    arrived, which claims moved, the probabilities before and after, any fired
-   trigger and its action, and the score of any resolved forecast.
+   trigger and its action, and the score of any resolved forecast. Name each
+   statement in the earlier reader view, or in earlier reports to the owner,
+   that this pass found wrong.
 
-8. **Close the pass.** Append the pass line to `passes.jsonl` with the
-   outcome, the new `evidence_horizon`, and `interrupt` as
-   `view_graph.py interrupt <package>` computes it. Run
+8. **Close the pass.** Run `view_graph.py close <package> --baseline
+   <baseline>`: it prints the pass line's `new_sources`, `changed_claims`,
+   `fired_triggers` and `interrupt`. Append the pass line to `passes.jsonl`
+   with those, the outcome and the new `evidence_horizon`. Run
    `view_lint.py <package> --baseline <baseline>` until it reports zero
-   errors. For `unchanged`, only `view.toml`'s pass number, `passes.jsonl` and
-   the source index differ from the baseline. Commit once, the way the adapter
+   errors. For `unchanged`, only `view.toml`'s pass number, `passes.jsonl`,
+   the source index and saved source files differ from the baseline. Commit once, the way the adapter
    says.
 
 9. **Tell the owner, or stay quiet.** When `interrupt` is true, send the
    owner the `## What changed` section and the action a fired trigger names,
    the way the adapter says. With no way named, lead your report with them.
-   When it is false, the pass line is the whole report.
+   When it is false, the pass line is the whole report, unless the adapter
+   asks for a full report.
 
 ## Triage
 

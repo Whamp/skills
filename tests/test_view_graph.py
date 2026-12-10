@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import dataclasses
 import io
+import json
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -213,6 +215,198 @@ class AssumptionAndInterruptTests(GraphTestCase):
         self.assertFalse(decision())
         log_scenarios(0.373, 0.333)  # glut moved 0.10 from 0.273: interrupt
         self.assertTrue(decision())
+
+
+def run_graph_cli_with_stderr(*args: str) -> tuple[int, str, str]:
+    """Run view_graph.main and return (exit code, stdout, stderr)."""
+    with (
+        redirect_stdout(io.StringIO()) as output,
+        redirect_stderr(io.StringIO()) as errors,
+    ):
+        code = view_graph.main(list(args))
+    return code, output.getvalue(), errors.getvalue()
+
+
+def start_pass_two(package: Path) -> None:
+    """Step 0 of a maintain pass: view.toml pass = 2, no pass line yet."""
+    replace_in_file(package, "view.toml", "pass = 1", "pass = 2")
+
+
+def fire_c_a1_in_pass_two(package: Path) -> None:
+    """Record a reading of 2.50, below c-a1's trigger of 2.80, in pass 2."""
+    replace_in_file(package, "claims/c-a1.toml", "value = 3.57", "value = 2.50")
+    replace_in_file(package, "claims/c-a1.toml", "fired_pass = 0", "fired_pass = 2")
+    replace_in_file(
+        package, "claims/c-a1.toml", 'status = "holds"', 'status = "broken"'
+    )
+
+
+class PendingPassInterruptTests(GraphTestCase):
+    def test_pending_pass_answers_for_itself_not_the_last_line(self) -> None:
+        # Before the pass-2 line exists, the last line is pass 1, which always
+        # interrupts. Pass 2 moved nothing, so its answer is false.
+        start_pass_two(self.package)
+        code, output = run_graph_cli("interrupt", str(self.package))
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            output.splitlines()[:2],
+            ["interrupt: false", "  for pass 2 (pending, not yet in passes.jsonl)"],
+        )
+
+    def test_pending_pass_reads_fired_triggers_from_the_claims(self) -> None:
+        start_pass_two(self.package)
+        fire_c_a1_in_pass_two(self.package)
+        package = view_package.load_view_package(self.package)
+        decision = view_graph.compute_interrupt(package)
+        self.assertEqual(
+            (decision.pass_number, decision.pending, decision.expected),
+            (2, True, True),
+        )
+        self.assertEqual(decision.reasons, ("triggers fired: c-a1",))
+
+
+class BriefAndDigestTests(GraphTestCase):
+    LOGGED_PANEL_PROBABILITIES = ("0.716", "0.273", "0.433", "0.294", "0.8")
+
+    def test_brief_holds_question_rule_and_every_reached_claim(self) -> None:
+        code, output, errors = run_graph_cli_with_stderr(
+            "brief", str(self.package), "f-scenarios", "--today", "2026-12-16"
+        )
+        self.assertEqual(code, 0)
+        self.assertTrue(output.startswith("Today is 2026-12-16."))
+        self.assertIn("Resolution rule: glut: the index is below 1.50", output)
+        self.assertIn("Prior from the reference class: glut 0.45", output)
+        headings = [line for line in output.splitlines() if line.startswith("### ")]
+        # f-scenarios -> c-k1 -> c-i1, c-a1 (depends_on) and c-e3 (answered_by).
+        self.assertEqual(
+            [h.split()[1] for h in headings],
+            ["c-k1", "c-a1", "c-i1", "c-e1", "c-e2", "c-e3"],
+        )
+        self.assertIn("Quote: the rental index printed 3.57 dollars", output)
+        self.assertIn("source has a stake: yes", output)
+        self.assertIn("- Defeater (stake, open): The fund gains", output)
+        self.assertRegex(errors, r"brief f-scenarios: 6 claims, \d+ bytes, 0 warnings")
+
+    def test_brief_contains_no_logged_panel_probability(self) -> None:
+        for forecast_id in ("f-scenarios", "f-binary"):
+            with self.subTest(forecast=forecast_id):
+                package = view_package.load_view_package(self.package)
+                brief = view_graph.build_forecaster_brief(
+                    package, forecast_id, "2026-12-16"
+                )
+                for probability in self.LOGGED_PANEL_PROBABILITIES:
+                    self.assertNotIn(probability, brief.text)
+
+    def test_binary_brief_asks_for_the_forecasters_own_base_rate(self) -> None:
+        _, output = run_graph_cli("brief", str(self.package), "f-binary")
+        self.assertIn("No base rate was counted for this question.", output)
+        self.assertNotIn("Prior from the reference class", output)
+
+    def test_brief_warns_about_a_claim_that_states_the_panel_answer(self) -> None:
+        replace_in_file(
+            self.package,
+            "claims/c-k1.toml",
+            'text = "The pattern may not hold for this boom."',
+            'text = "The pattern may not hold. The panel gave split 0.433."',
+        )
+        code, _, errors = run_graph_cli_with_stderr(
+            "brief", str(self.package), "f-scenarios"
+        )
+        self.assertEqual(code, 0)
+        self.assertIn("warning: c-k1 defeater[0] may state", errors)
+        self.assertIn("1 warnings", errors)
+
+    def test_leak_warning_needs_a_decimal_and_a_forecast_word(self) -> None:
+        package = view_package.load_view_package(self.package)
+        claim = package.claims["c-i1"]
+        for statement, flagged in (
+            ("The forecast panel put glut at 0.27.", True),
+            ("The forecast says rents hold.", False),
+            ("Rents fell to 0.27 of their peak.", False),
+            ("The index was 3.58 in the forecast window.", False),
+        ):
+            with self.subTest(statement=statement):
+                changed = dataclasses.replace(claim, statement=statement)
+                leaks = view_graph.find_forecast_leaks([changed])
+                self.assertEqual(bool(leaks), flagged)
+
+    def test_unknown_forecast_exits_2(self) -> None:
+        code, _ = run_graph_cli("brief", str(self.package), "f-missing")
+        self.assertEqual(code, 2)
+
+    def test_digest_lists_every_claim_with_signposts_and_no_probabilities(
+        self,
+    ) -> None:
+        code, output, errors = run_graph_cli_with_stderr("digest", str(self.package))
+        self.assertEqual(code, 0)
+        for claim_id in ("c-e1", "c-e2", "c-e3", "c-i1", "c-a1", "c-k1"):
+            self.assertIn(f"- {claim_id}: ", output)
+        self.assertIn(
+            "Signpost: GPU rental index, dollars per hour; trigger: < 2.8; "
+            "latest reading: 3.57 (from c-e1)",
+            output,
+        )
+        self.assertIn("Open defeater (denominator): Signed load is not built", output)
+        for probability in self.LOGGED_PANEL_PROBABILITIES:
+            self.assertNotIn(probability, output)
+        self.assertIn("digest: 6 claims", errors)
+
+
+class CloseTests(unittest.TestCase):
+    def setUp(self) -> None:
+        tempdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tempdir.cleanup)
+        self.parent = Path(tempdir.name)
+        self.baseline = write_valid_view_package(self.parent, "baseline")
+        self.package = write_valid_view_package(self.parent, "base")
+
+    def close(self) -> tuple[int, str, str]:
+        return run_graph_cli_with_stderr(
+            "close", str(self.package), "--baseline", str(self.baseline)
+        )
+
+    def test_close_computes_the_pending_pass_fields(self) -> None:
+        start_pass_two(self.package)
+        fire_c_a1_in_pass_two(self.package)
+        replace_in_file(
+            self.package,
+            "claims/c-a1.toml",
+            "changed_pass = 1\nderived_pass = 1",
+            "changed_pass = 2\nderived_pass = 2",
+        )
+        code, output, errors = self.close()
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            json.loads(output),
+            {
+                "pass": 2,
+                "new_sources": [],
+                "changed_claims": ["c-a1"],
+                "fired_triggers": ["c-a1"],
+                "interrupt": True,
+            },
+        )
+        self.assertIn("interrupt because triggers fired: c-a1", errors)
+
+    def test_close_counts_a_new_source_and_a_new_claim(self) -> None:
+        start_pass_two(self.package)
+        (self.package / "claims" / "c-e4.toml").write_text(
+            (self.package / "claims" / "c-e1.toml")
+            .read_text(encoding="utf-8")
+            .replace('id = "c-e1"', 'id = "c-e4"')
+            .replace('id = "corpus:rental-survey"', 'id = "corpus:new-survey"'),
+            encoding="utf-8",
+        )
+        code, output, _ = self.close()
+        self.assertEqual(code, 0)
+        fields = json.loads(output)
+        self.assertEqual(fields["new_sources"], ["corpus:new-survey"])
+        self.assertEqual(fields["changed_claims"], ["c-e4"])
+
+    def test_close_refuses_when_no_pass_is_pending(self) -> None:
+        code, output, errors = self.close()
+        self.assertEqual((code, output), (2, ""))
+        self.assertIn("No pending pass", errors)
 
 
 if __name__ == "__main__":

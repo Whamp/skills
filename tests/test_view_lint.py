@@ -411,6 +411,9 @@ RULE_MUTATIONS: dict[str, RuleMutation] = {
     "claim-change-unrecorded": RuleMutation(
         change_statement_in_pass_two, "claims/c-e1.toml"
     ),
+    "history-rewritten": RuleMutation(
+        set_log_field(1, "reason", "Prior, restated."), "forecast-log.jsonl:1"
+    ),
     "fired-pass-reset": RuleMutation(
         advance_to_pass_two, "claims/c-a1.toml", baseline=mark_c_a1_fired
     ),
@@ -489,7 +492,7 @@ RULE_MUTATIONS: dict[str, RuleMutation] = {
         set_log_field(3, "date", "2026-12-01"), "forecast-log.jsonl:3"
     ),
     "panel-runs-too-few": RuleMutation(
-        set_log_field(3, "runs", [0.5, 0.8]), "forecast-log.jsonl:3"
+        set_log_field(3, "runs", [0.5, 0.8, 0.8, 0.5]), "forecast-log.jsonl:3"
     ),
     "panel-mean-mismatch": RuleMutation(
         set_log_field(3, "p", 0.70), "forecast-log.jsonl:3"
@@ -517,7 +520,7 @@ RULE_MUTATIONS: dict[str, RuleMutation] = {
         "questions.toml",
     ),
     "question-runs-invalid": RuleMutation(
-        replace("questions.toml", "low = 0, high = 1", "low = 0, high = 5"),
+        replace("questions.toml", "low = 0, high = 1", "low = 0, high = 6"),
         "questions.toml",
     ),
     "question-runs-agree": RuleMutation(
@@ -706,6 +709,14 @@ SECONDARY_MUTATIONS: list[tuple[str, RuleMutation]] = [
     (
         "file-missing",
         RuleMutation(lambda p: shutil.rmtree(p / "claims"), "claims"),
+    ),
+    (
+        "history-rewritten",
+        RuleMutation(set_pass_field("summary", "Rewritten."), "passes.jsonl:1"),
+    ),
+    (
+        "history-rewritten",
+        RuleMutation(drop_forecast_log_line(3), "forecast-log.jsonl:3"),
     ),
 ]
 
@@ -904,15 +915,35 @@ class RuleBoundaryTests(ViewPackageTestCase):
             ("statement-number-not-in-quote", "claims/c-e3.toml"), self.lint()
         )
 
-    def test_partial_event_clock_counts_to_its_last_day(self) -> None:
-        # event "2026-12" may mean 2026-12-31, after publication on 2026-12-02.
-        replace_in_file(
-            self.package,
-            "claims/c-e1.toml",
-            'event = "2026-12-01"',
-            'event = "2026-12"',
-        )
-        self.assertIn(("clocks-event-after-published", "claims/c-e1.toml"), self.lint())
+    def test_partial_event_clock_containing_publication_is_not_after_it(
+        self,
+    ) -> None:
+        # event "2026-12" and "2026" contain the publication date 2026-12-02.
+        for event in ("2026-12", "2026"):
+            with self.subTest(event=event):
+                self.package = write_valid_view_package(self.parent, f"e-{event}")
+                replace_in_file(
+                    self.package,
+                    "claims/c-e1.toml",
+                    'event = "2026-12-01"',
+                    f'event = "{event}"',
+                )
+                self.assertEqual(self.lint(), [])
+
+    def test_partial_event_clock_after_publication_is_a_forecast(self) -> None:
+        # Published 2026-11-30: December 2026 and the year 2027 start after it.
+        for event in ("2026-12", "2027"):
+            with self.subTest(event=event):
+                self.package = write_valid_view_package(self.parent, f"a-{event}")
+                replace_in_file(
+                    self.package,
+                    "claims/c-e1.toml",
+                    'event = "2026-12-01"\npublished = "2026-12-02"',
+                    f'event = "{event}"\npublished = "2026-11-30"',
+                )
+                self.assertIn(
+                    ("clocks-event-after-published", "claims/c-e1.toml"), self.lint()
+                )
 
     def test_source_index_published_may_be_a_partial_date(self) -> None:
         # A source that shows only its month keeps that precision in the index.
@@ -948,13 +979,22 @@ class RuleBoundaryTests(ViewPackageTestCase):
         self.assertIn(("question-order", "questions.toml"), self.lint())
 
     def test_panel_pooling_clips_and_floors_runs(self) -> None:
-        # Runs 0, 1, 1 clip to 0.01, 0.99, 0.99: mean log-odds ln(99) / 3,
-        # p = 1 / (1 + 99 ** (-1/3)) = 0.822.
+        # Runs 0, 1, 1 (listed twice) clip to 0.01, 0.99, 0.99: mean log-odds
+        # ln(99) / 3, p = 1 / (1 + 99 ** (-1/3)) = 0.822.
         def change(record: dict[str, object]) -> None:
-            record.update({"runs": [0.0, 1.0, 1.0], "p": 0.822})
+            record.update({"runs": [0.0, 1.0, 1.0] * 2, "p": 0.822})
 
         edit_jsonl_line(self.package, "forecast-log.jsonl", 3, change)
-        self.assertNotIn(("panel-mean-mismatch", "forecast-log.jsonl:3"), self.lint())
+        self.assertEqual(self.lint(with_baseline=False), [])
+
+    def test_panel_needs_five_runs(self) -> None:
+        def five_runs(record: dict[str, object]) -> None:
+            record.update({"runs": [0.5, 0.8, 0.8, 0.5, 0.8]})
+
+        # Runs 0.5, 0.8, 0.8, 0.5, 0.8: mean log-odds 3 ln(4) / 5, p = 0.697.
+        edit_jsonl_line(self.package, "forecast-log.jsonl", 3, five_runs)
+        set_log_field(3, "p", 0.697)(self.package)
+        self.assertEqual(self.lint(with_baseline=False), [])
 
 
 if __name__ == "__main__":
