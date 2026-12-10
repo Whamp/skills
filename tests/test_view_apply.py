@@ -76,13 +76,25 @@ STAGED_ENTRY = {
 }
 
 
-def proposal(*items: dict[str, object]) -> dict[str, object]:
-    """Return a proposal file object in the shape reader-brief.md gives."""
+MARKET_NOTE_READ: dict[str, object] = {
+    "source_id": "web:market-note",
+    "title": "Market note",
+    "read": "whole",
+    "skipped": "",
+}
+
+
+def proposal(
+    *items: dict[str, object], read: dict[str, object] | None = None
+) -> dict[str, object]:
+    """Return a proposal file object in the shape reader-brief.md gives.
+
+    'read' replaces the one sources_read entry, which is the market note's.
+    """
     return {
         "reader": "r1",
-        "sources_read": [{"title": "Market note", "read": "whole", "skipped": ""}],
+        "sources_read": [read or MARKET_NOTE_READ],
         "evidence": list(items),
-        "bears_on_no_claim": [],
         "staged_sources": [STAGED_ENTRY],
     }
 
@@ -199,6 +211,42 @@ class CheckTests(ApplyTestCase):
         other = self.write_json("r2.json", proposal(READING_ITEM))
         faults = self.check(self.proposal, other)
         self.assertTrue(any("also proposed in" in f for f in faults), faults)
+
+    def test_each_source_read_needs_its_id(self) -> None:
+        data = proposal(READING_ITEM, read={"title": "Market note", "read": "whole"})
+        faults = self.check(self.write_json("case.json", data))
+        self.assertIn(
+            "Market note: sources_read entry has no source_id; give the id of the "
+            "source read",
+            faults,
+        )
+
+    def test_an_item_from_a_source_not_in_sources_read_is_reported(self) -> None:
+        data = proposal(
+            READING_ITEM, read={**MARKET_NOTE_READ, "source_id": "web:other-note"}
+        )
+        faults = self.check(self.write_json("case.json", data))
+        self.assertIn(
+            "c-e4: source_id 'web:market-note' is not in sources_read; list each "
+            "source you read there",
+            faults,
+        )
+
+    def test_a_proposed_defeater_may_name_the_claims_that_raise_it(self) -> None:
+        item = {
+            **READING_ITEM,
+            "defeaters": [
+                {
+                    "kind": "counter",
+                    "text": "Other prints differ.",
+                    "raised_by": ["c-e1"],
+                }
+            ],
+        }
+        self.assertEqual(self.check(self.write_json("ok.json", proposal(item))), [])
+        item["defeaters"][0]["raised_by"] = ["c-missing"]
+        faults = self.check(self.write_json("bad.json", proposal(item)))
+        self.assertTrue(any("dependency-unknown" in f for f in faults), faults)
 
     def test_missing_staged_file_is_reported(self) -> None:
         (self.staged / STAGED_FILE).unlink()
@@ -465,6 +513,93 @@ class ApplyTests(ApplyTestCase):
         self.assertEqual(code, 1)
         self.assertIn("edit c-a1: a fired assumption stays broken", output)
         self.assertEqual(package_bytes(self.package), before)
+
+    def reading_log(self) -> list[dict[str, object]]:
+        text = (self.package / "reading-log.jsonl").read_text(encoding="utf-8")
+        return [json.loads(line) for line in text.splitlines()]
+
+    def test_apply_logs_each_source_read_with_its_accepted_items(self) -> None:
+        self.assertEqual(self.apply(self.decisions())[0], 0)
+        self.assertEqual(
+            self.reading_log(),
+            [
+                {
+                    "pass": 2,
+                    "source": "web:market-note",
+                    "reader": "r1",
+                    "scope": "whole",
+                    "claims": 1,
+                }
+            ],
+        )
+
+    def test_apply_rewrites_only_this_passs_line_of_each_source_it_read(
+        self,
+    ) -> None:
+        earlier = {
+            "pass": 1,
+            "source": "web:market-note",
+            "reader": "r0",
+            "scope": "whole",
+            "claims": 2,
+        }
+        other = {**earlier, "pass": 2, "source": "corpus:other", "claims": 0}
+        (self.package / "reading-log.jsonl").write_text(
+            json.dumps(earlier) + "\n" + json.dumps(other) + "\n", encoding="utf-8"
+        )
+        self.assertEqual(self.apply(self.decisions())[0], 0)
+        # The same pass again, now taking nothing from the note.
+        skipped = "the appendix, which is charts only"
+        data = proposal(
+            copy.deepcopy(READING_ITEM),
+            SUPPORT_ITEM,
+            read={**MARKET_NOTE_READ, "skipped": skipped},
+        )
+        self.proposal = self.write_json("r1.json", data)
+        rejected: dict[str, object] = {
+            "reject": {"c-e4": "Superseded.", "c-e5": "Answers no defeater."},
+            "sources": [STAGED_FILE],
+        }
+        self.assertEqual(self.apply(rejected)[0], 0)
+        self.assertEqual(
+            self.reading_log(),
+            [
+                earlier,
+                other,
+                {
+                    "pass": 2,
+                    "source": "web:market-note",
+                    "reader": "r1",
+                    "scope": "whole; skipped: the appendix, which is charts only",
+                    "claims": 0,
+                },
+            ],
+        )
+
+    def test_a_defeater_can_name_the_claims_that_raise_it(self) -> None:
+        decisions = self.decisions()
+        decisions["edits"] = {
+            "c-k1": {
+                "add_defeaters": [
+                    {
+                        "kind": "counter",
+                        "text": "The note's print.",
+                        "raised_by": ["c-e4"],
+                    }
+                ]
+            },
+            "c-i1": {
+                "change_defeaters": [{"match": "not built", "raised_by": ["c-e4"]}]
+            },
+        }
+        code, output = self.apply(decisions)
+        self.assertEqual(code, 0, output)
+        claims = view_package.load_view_package(self.package).claims
+        added = claims["c-k1"].defeaters[-1]
+        changed = claims["c-i1"].defeaters[0]
+        self.assertEqual((added.raised_by, added.changed_pass), (("c-e4",), 2))
+        self.assertEqual((changed.raised_by, changed.changed_pass), (("c-e4",), 2))
+        self.assertEqual(claims["c-i1"].changed_pass, 2)
 
     def test_an_id_from_an_earlier_pass_is_not_overwritten(self) -> None:
         decisions = self.decisions()

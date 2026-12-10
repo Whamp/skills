@@ -347,12 +347,16 @@ def check_defeaters(package: ViewPackage) -> list[LintFinding]:
 
 
 def check_claim_status(package: ViewPackage) -> list[LintFinding]:
-    """A claim that holds has no broken dependency."""
+    """A claim that holds has no broken dependency.
+
+    raised_by claims are left out: a broken counter-claim does not break the
+    claim it doubts.
+    """
     findings: list[LintFinding] = []
     for claim in package.claims.values():
         if claim.status != "holds":
             continue
-        for dependency_id in graph_edges(claim):
+        for dependency_id in claim.support_dependencies():
             dependency = package.claims.get(dependency_id)
             if dependency is not None and dependency.status == "broken":
                 findings.append(
@@ -498,8 +502,9 @@ def check_claim_graph(package: ViewPackage) -> list[LintFinding]:
                     LintFinding(
                         "dependency-unknown",
                         claim.file,
-                        f"depends_on or answered_by names {dependency_id!r}, which "
-                        "is not a claim; fix the id or add the claim.",
+                        f"depends_on, answered_by or raised_by names "
+                        f"{dependency_id!r}, which is not a claim; fix the id or "
+                        "add the claim.",
                     )
                 )
     for forecast in package.forecasts.values():

@@ -16,7 +16,10 @@ package is valid only when the checker reports zero errors.
   forecast-log.jsonl   dated probabilities, append-only
   questions.toml       open questions, ranked
   passes.jsonl         one line per build or maintain pass, append-only
+  reading-log.jsonl    optional: one line per source each pass read, append-only
   sources/             text snapshots of sources that no corpus holds
+    index.toml
+  models/              optional: scripts that compute inferences
     index.toml
 ```
 
@@ -141,6 +144,7 @@ text = "Signed load is not built load; Texas letters of intent are credited at 5
 status = "open"                  # open | answered | accepted
 answer = ""                      # required when answered or accepted
 answered_by = []                 # required when answered: claims that answer it
+raised_by = []                   # optional: claims that carry the evidence for the doubt
 changed_pass = 1                 # pass that added or last changed this defeater
 ```
 
@@ -165,7 +169,14 @@ Kinds:
 - `accepted`: it is true. The statement was narrowed to allow for it (the claim may then hold), or the status was set to `contested` or `broken`.
 - **[lint]** `answered` needs a non-empty `answer` and `answered_by`; each listed claim exists and `holds`. `accepted` needs a non-empty `answer`.
 - **[lint]** The claim's `changed_pass` is at least each of its defeaters' `changed_pass`.
-- Claims in `answered_by` count as dependencies in the graph and staleness rules below.
+- `raised_by` names the claims in the package that are the evidence for the
+  doubt, such as the claim behind a `counter` defeater. List them here, not in
+  `depends_on`: the claim does not need them, they argue against it.
+- Claims in `answered_by` and `raised_by` count as dependencies in the graph
+  and staleness rules below, so they are used, they reach the forecasts'
+  briefs, and a change to one makes the claim stale. A claim that `holds` may
+  have a `broken` claim in `raised_by`: a broken counter-claim does not break
+  the claim it doubts.
 
 ### Assumptions
 
@@ -196,7 +207,7 @@ fired_pass = 0                             # 0 until the trigger fires; then the
 
 ### Graph rules
 
-- **[lint]** `depends_on` and `answered_by` name existing claims, and the graph has no cycle.
+- **[lint]** `depends_on`, `answered_by` and `raised_by` name existing claims, and the graph has no cycle.
 - **[lint]** Every `conclusion` reaches at least one `evidence` claim.
 - **[lint]** Every `conclusion` is reached by at least one forecast.
 
@@ -217,9 +228,9 @@ on changed after the claim was last derived.
   staleness spreads to the next layer.
 - **[lint, with --baseline DIR]** DIR is a copy of the package from before the
   pass. A claim whose `statement`, `status` or defeaters differ from the
-  baseline has `changed_pass` equal to the current pass. `forecast-log.jsonl`
-  and `passes.jsonl` still start with every line of the baseline's copies:
-  a pass appends to them and never rewrites them.
+  baseline has `changed_pass` equal to the current pass. `forecast-log.jsonl`,
+  `passes.jsonl` and `reading-log.jsonl` still start with every line of the
+  baseline's copies: a pass appends to them and never rewrites them.
 - `view_graph.py dependents <package> <claim-id>` lists everything that
   depends on a claim. `view_graph.py stale <package>` lists what is stale.
   `view_graph.py assumptions <package>` lists each assumption with its
@@ -264,8 +275,12 @@ One JSON object per line. Lines are never edited or removed.
   and equals `[base_rate].prior`. The base rate comes before the case argument.
 - **[lint]** Every forecast has at least one entry. Every entry has a non-empty
   `reason`. Entry dates and passes never go down.
-- `basis` is `base-rate`, `panel` (several independent forecasters, combined)
+- `basis` is `base-rate`, `panel` (several forecaster runs, combined)
   or `update` (a maintain pass moved it without a panel).
+- `seats` (optional, on a `panel` entry) names the model seat of each run, in
+  the order of `runs`, so later scores can compare seats. `view_score.py pool`
+  writes it when every run record names its `seat`. **[lint]** When present it
+  is a list of non-empty strings with one entry per run.
 - **[lint]** A `panel` entry lists at least five `runs`. A binary `p` equals
   the mean of the runs in log-odds (runs clipped to [0.01, 0.99]; tolerance
   0.01). A categorical `p` equals the normalized geometric mean of the runs
@@ -278,7 +293,7 @@ entry dated before `resolved_on`.
 
 Open questions are the unknowns that could move the decision. Each is tied to
 one event that will resolve, and to one scenario. Each comes from one of two
-places: a vulnerable assumption, or a point where independent forecaster runs
+places: a vulnerable assumption, or a point where panel runs
 disagreed. A question list from one brainstorm is unreliable.
 
 ```toml
@@ -346,6 +361,23 @@ how = ""                         # required for acquire: where the answer can be
   without its corrections, which only `close --correction` and the pass line
   carry.
 
+## reading-log.jsonl
+
+Optional. One JSON object per line: one source that one pass read. A source
+that a reader read and that changed nothing is recorded here, so a later pass
+does not take it for a new source. `view_apply.py apply` writes the lines of
+the current pass from the readers' proposals and the decisions file.
+
+```json
+{"pass": 5, "source": "corpus:jpm-weekly-2026-12-12", "reader": "r3", "scope": "whole; skipped: the rates appendix", "claims": 0}
+```
+
+- `claims` is the number of evidence items accepted from the source in that
+  pass; 0 means it was read and nothing from it was used.
+- **[lint]** `pass` is an integer no later than `view.toml pass`, `source` is
+  not empty, and `claims` is an integer of 0 or more.
+- Lines are never edited by a later pass (see the `--baseline` rule above).
+
 ## sources/index.toml
 
 ```toml
@@ -363,6 +395,31 @@ first_pass = 1                   # the pass that first read this source
 
 - **[lint]** Every file in `sources/` is listed, and `sha256` matches the file.
 - **[lint]** A claim whose `source.path` starts with `sources/` uses an `id` from this index.
+
+## models/
+
+Optional. Scripts that compute what an inference or a conclusion states, with
+`models/index.toml` saying what each script reads and what it assumes.
+`README.md` may describe them.
+
+```toml
+[[model]]
+file = "scenario_cells.py"
+inputs = ["c-..."]      # claims whose values the script reads
+premises = ["Each payer keeps paying while its own cash covers the lease."]   # each value or link the script sets by judgment and does not read from a claim; [] when there is none
+outputs = ["c-inf-..."] # claims whose statements carry the script's results
+```
+
+- A **premise** is a value or a link that the script sets by judgment instead
+  of reading it from a claim. A result of a model with premises holds only
+  under them: its claim says "under the model's premises", and the brief and
+  the digest print the premises beside it.
+- When an input changed, run the script again before you re-derive its outputs.
+- **[lint]** Every file in `models/` other than `index.toml` and `README.md`
+  has exactly one entry, and every entry's `file` exists in `models/`.
+- **[lint]** `inputs` and `outputs` name existing claims. Each output is an
+  inference or a conclusion and has each input among its dependencies, so a
+  change to an input makes the output stale.
 
 ## VIEW.md
 
@@ -387,15 +444,26 @@ Each tool prints `--help`. None of them writes outside the package it names.
 - `view_apply.py check <package> <proposal.json>... [--staged DIR]` runs the
   checker's evidence rules on readers' proposal files. `view_apply.py apply
   <package> <decisions.json> --proposals <file>... [--staged DIR]` writes the
-  accepted items, new claims and edits, with the pass stamps above. It fails,
-  writing nothing, while any proposed item is undecided.
+  accepted items, new claims and edits, with the pass stamps above, and this
+  pass's `reading-log.jsonl` line for each source the proposals read. It
+  fails, writing nothing, while any proposed item is undecided.
 - `view_graph.py brief <package> <forecast-id>` prints the material for the
   [forecaster brief](forecaster-brief.md): the question, its rule, the base
-  rate, and every claim the forecast reaches. It warns on stderr when a
-  claim's text states a probability of the view.
+  rate, and every claim the forecast reaches, with each model output's script
+  and premises. An evidence claim appears without its quote, without its
+  source's stake sentence when the source has no stake, and without the
+  answers of its answered defeaters. It warns on stderr when a claim's text
+  states a probability of the view.
+- `view_graph.py recheck <package> --baseline DIR` lists each evidence claim
+  that a forecast or a conclusion reaches and that is new since the baseline,
+  or whose statement or quote changed: its id, statement, source path,
+  location and quote, for the re-check reader in the
+  [reader brief](reader-brief.md). It prints the count on stderr.
 - `view_score.py pool <runs.jsonl> --package <package> --forecast <id>
   --reason TEXT` combines panel runs and prints the `forecast-log.jsonl` line.
 - `view_graph.py close <package> --baseline DIR [--correction TEXT]...` prints
   the pass line's `new_sources`, `changed_claims`, `fired_triggers` and
   `interrupt`, and `corrections` when any `--correction` is given (one per
-  corrected statement).
+  corrected statement). `new_sources` includes each source in this pass's
+  `reading-log.jsonl` lines that no earlier line, baseline claim or baseline
+  index entry names.

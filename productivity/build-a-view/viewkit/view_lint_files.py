@@ -1,4 +1,5 @@
-"""Checker rules for view.toml, passes.jsonl, sources/ and VIEW.md.
+"""Checker rules for view.toml, passes.jsonl, sources/, models/, the reading log
+and VIEW.md.
 
 Each check_* function takes a loaded ViewPackage and returns LintFindings. The
 rule ids and their one-line requirements are registered in view_lint.py.
@@ -12,7 +13,10 @@ from pathlib import Path
 from view_graph import compute_interrupt, find_fired_triggers, is_pass_pending
 from view_package import (
     FORECAST_LOG_FILE,
+    MODELS_DIR,
+    MODELS_INDEX_FILE,
     PASSES_FILE,
+    READING_LOG_FILE,
     SOURCES_DIR,
     SOURCES_INDEX_FILE,
     VIEW_FILE,
@@ -107,6 +111,8 @@ def check_pass_numbers(package: ViewPackage) -> list[LintFinding]:
     for source in package.sources or []:
         label = f"source {source.id!r} first_pass"
         recorded.append((SOURCES_INDEX_FILE, label, source.first_pass))
+    for line in package.reading_log:
+        recorded.append((line.file, "pass", line.pass_number))
     return [
         LintFinding(
             "pass-in-future",
@@ -204,9 +210,9 @@ def read_file_lines(root: Path, relative: str) -> list[str]:
 def check_history_against_baseline(
     package: ViewPackage, baseline: ViewPackage
 ) -> list[LintFinding]:
-    """forecast-log.jsonl and passes.jsonl still start with the baseline's lines."""
+    """The three .jsonl logs still start with the baseline's lines."""
     findings: list[LintFinding] = []
-    for relative in (FORECAST_LOG_FILE, PASSES_FILE):
+    for relative in (FORECAST_LOG_FILE, PASSES_FILE, READING_LOG_FILE):
         before = read_file_lines(baseline.root, relative)
         after = read_file_lines(package.root, relative)
         changed = [
@@ -269,6 +275,102 @@ def check_source_snapshots(package: ViewPackage) -> list[LintFinding]:
                 )
             )
     return findings
+
+
+def _check_model_files(package: ViewPackage) -> list[LintFinding]:
+    """Every file in models/ has one index entry; every entry's file exists."""
+    models_dir = package.root / MODELS_DIR
+    entries = package.models or []
+    findings: list[LintFinding] = []
+    for path in sorted(p for p in models_dir.iterdir() if p.is_file()):
+        if path.name in ("index.toml", "README.md"):
+            continue
+        count = sum(1 for entry in entries if entry.file == path.name)
+        if count != 1:
+            findings.append(
+                LintFinding(
+                    "model-unindexed",
+                    f"{MODELS_DIR}/{path.name}",
+                    f"This file has {count} [[model]] entries in {MODELS_INDEX_FILE}; "
+                    "give it exactly one, with its inputs, premises and outputs.",
+                )
+            )
+    for entry in entries:
+        if not (models_dir / entry.file).is_file():
+            findings.append(
+                LintFinding(
+                    "model-file-missing",
+                    MODELS_INDEX_FILE,
+                    f"model {entry.file!r} is not a file in {MODELS_DIR}/; add the "
+                    "file or remove the entry.",
+                )
+            )
+    return findings
+
+
+def _check_model_claims(package: ViewPackage) -> list[LintFinding]:
+    """Inputs and outputs exist; outputs are reasoning that depends on inputs."""
+    findings: list[LintFinding] = []
+    for entry in package.models or []:
+        subject = f"model {entry.file!r}"
+        for claim_id in (*entry.inputs, *entry.outputs):
+            if claim_id not in package.claims:
+                findings.append(
+                    LintFinding(
+                        "model-claim-unknown",
+                        MODELS_INDEX_FILE,
+                        f"{subject} names {claim_id!r}, which is not a claim.",
+                    )
+                )
+        for output_id in entry.outputs:
+            output = package.claims.get(output_id)
+            if output is None:
+                continue
+            if output.kind not in ("inference", "conclusion"):
+                findings.append(
+                    LintFinding(
+                        "model-output-kind",
+                        MODELS_INDEX_FILE,
+                        f"{subject} output {output_id!r} is a {output.kind}; a "
+                        "script's result is an inference or a conclusion.",
+                    )
+                )
+            missing = [
+                i
+                for i in entry.inputs
+                if i in package.claims and i not in output.graph_dependencies()
+            ]
+            if missing:
+                findings.append(
+                    LintFinding(
+                        "model-output-not-dependent",
+                        output.file,
+                        f"{subject} reads {', '.join(missing)}, but this output "
+                        "does not depend on it; add it to depends_on, so that a "
+                        "change to the input makes the output stale.",
+                    )
+                )
+    return findings
+
+
+def check_models(package: ViewPackage) -> list[LintFinding]:
+    """models/index.toml describes every script in models/ and links real claims."""
+    if package.models is None:
+        return []
+    return _check_model_files(package) + _check_model_claims(package)
+
+
+def check_reading_log(package: ViewPackage) -> list[LintFinding]:
+    """Each reading-log.jsonl line names a source and counts claims from zero."""
+    return [
+        LintFinding(
+            "reading-log-line-invalid",
+            line.file,
+            "source must name the source that was read, and claims must be 0 or more.",
+        )
+        for line in package.reading_log
+        if not line.source.strip() or line.claims < 0
+    ]
 
 
 def check_view_markdown(package: ViewPackage) -> list[LintFinding]:

@@ -7,7 +7,7 @@ A **claim** is one statement in `claims/<id>.toml`. A **defeater** is a known, s
 
 - Give each evidence claim one statement, from one source, with one `quote`. Split a sentence that makes two points. When two sources say the same thing, write two claims.
 - Keep the source's own number, unit, scope and time. Every number in `statement` appears in `quote`. The checker counts every run of digits, including years and digits inside words such as "19th-century" or "fiscal 2027". When the quote lacks the number, reword the statement without it.
-- Put your own arithmetic and unit conversions in an `inference` that depends on the evidence claims.
+- Put your own arithmetic and unit conversions in an `inference` that depends on the evidence claims. When a script in `models/` does the arithmetic, record it in `models/index.toml` ([package format](package-format.md)). A value that the script sets and does not read from a claim is a premise: list it there, and state the result "under the model's premises", never as a finding.
 - Quote the source's own words from its text snapshot, not from a summary. Make the quote long enough to occur only once in the file.
 - Fill `[clocks]`. `event` is the latest date the statement describes (for a forecast, the date it predicts), or "unknown". `published` is when the source appeared. `retrieved` is when you read it.
 
@@ -33,7 +33,8 @@ Write `stake` for every evidence claim: who the source is, what it sells and to 
 - A claim or a defeater never states the view's own forecast probability or what the panel said. Those live in `forecast-log.jsonl` and `VIEW.md`.
 - A defeater is for a doubt you cannot remove. When a defeater says the statement leaves out a unit, a condition or a scope, fix the statement.
 - Discount both sides the same way. When the reader view says one side rests on interested sources, it gives the same count for the other side.
-- Evidence that nothing rests on cannot move the view. Before the panel runs, run `view_graph.py unused <package>`. Connect each listed claim that bears on a scenario to an inference, or name it in a `counter` defeater on the conclusion it weakens. Look hardest at the claims that cut against your conclusions.
+- Evidence that nothing rests on cannot move the view. Before the panel runs, run `view_graph.py unused <package>`. Connect each listed claim that bears on a scenario to an inference, or name it in the `raised_by` of a `counter` defeater on the conclusion it weakens. Look hardest at the claims that cut against your conclusions.
+- When a claim in the package is the evidence for a doubt, name it in the defeater's `raised_by`, not in `depends_on`. Then the forecasters see it, and a change to it makes the doubted claim stale.
 - List in `depends_on` every claim the step needs: if that claim broke, the step would fail. Leave out claims that only add colour.
 - An `assumption` is something the view takes as given and cannot yet show. Give it a defeater, a `signpost` and its `signpost_source`, a `trigger`, a `trigger_action` (one entry of `[decision].actions`) and a `next_reading` date. A conclusion or a forecast must reach it; delete an assumption that nothing reaches.
 - A `conclusion` is a statement the decision rests on. It must reach at least one evidence claim and at least one assumption, and at least one forecast must reach it through `depends_on`.
@@ -66,7 +67,7 @@ Run this checklist on every claim. Each inference and conclusion gets at least o
 
 ## 7. When something changes
 
-When a pass changes a claim's `statement` or `status`, or adds or changes one of its defeaters, set the claim's `changed_pass` (and that defeater's `changed_pass`) to the current pass. Claims in `answered_by` count as dependencies. Run `view_graph.py dependents <package> <claim-id>`, or `view_graph.py stale <package>`. Re-derive each dependent, then set its `derived_pass`. For an evidence claim, `derived_pass` is the last pass that re-read the quote in its source.
+When a pass changes a claim's `statement` or `status`, or adds or changes one of its defeaters, set the claim's `changed_pass` (and that defeater's `changed_pass`) to the current pass. Claims in `answered_by` and `raised_by` count as dependencies. Run `view_graph.py dependents <package> <claim-id>`, or `view_graph.py stale <package>`. Re-derive each dependent, then set its `derived_pass`. For an evidence claim, `derived_pass` is the last pass that re-read the quote in its source.
 
 ## 8. Worked example: "November's crack is narrow"
 

@@ -1,9 +1,10 @@
 # Forecaster brief
 
 Give this brief to each panel forecaster, word for word, followed by the
-material: the question with its rule, the base rate, and every claim the
-forecast reaches through `depends_on` (evidence, inferences and assumptions,
-with their defeaters). A forecaster is a fresh model call or subagent. It sees the
+material that `view_graph.py brief` prints: the question with its rule, the
+base rate, and every claim the forecast reaches (conclusions, assumptions,
+inferences and evidence, with their defeaters and the claims that raise
+them). A forecaster is a fresh model call or subagent. It sees the
 question, the base rate and the checked claims. It does not see the source
 documents, the other forecasters, the current probabilities, or your opinion.
 
@@ -13,11 +14,14 @@ You are a forecaster. You give probabilities for one question.
 
 You get the question with its resolution rule and date. You get a base rate
 when one was counted: how often this kind of outcome happened in a named
-reference class, and how many cases the class holds. You get a list of checked claims. Each claim has
-an id, a kind, an evidence type (measured, reported, estimate or forecast),
-whether its source has a stake in the answer, its dates, a quote, and its
-defeaters: the known reasons it could be false. Treat the date you are given
-as today.
+reference class, and how many cases the class holds. You get a list of
+checked claims. Each claim has an id, a kind and its defeaters: the known
+reasons it could be false. An evidence claim also has an evidence type
+(measured, reported, estimate or forecast), whether its source has a stake
+in the answer (and what the stake is when it has one), and its dates. A
+claim computed by a script names the script and the premises the script
+sets by judgment; such a result holds only under those premises. Treat the
+date you are given as today.
 
 Work in this order:
 

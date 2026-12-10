@@ -1,7 +1,7 @@
 # Forecasting in a view
 
 How to write forecasts that can be scored, start them from a base rate, and
-combine several independent forecasters. Field names follow
+combine several forecaster runs. Field names follow
 [package-format.md](package-format.md).
 
 ## Write a question that resolves
@@ -65,10 +65,12 @@ A small or loosely matched reference class is still worth more than none. Say
 how many cases it has, and add a defeater of kind `selection` or `segment` to
 the base-rate claim when the match is loose.
 
-## Run a panel of independent forecasters
+## Run a panel of forecaster runs
 
-One forecaster is noisy. Several independent ones, combined, are measurably
-more accurate, and the points where they disagree are the view's real open
+One run is noisy. A panel is several runs on the same brief, combined. Runs
+from one model are repeated estimates that share that model's errors and the
+brief's framing, so combining them smooths the noise of single runs, not the
+errors they share. The points where runs disagree are candidate open
 questions.
 
 - Run at least five forecasters. Each starts with only the brief in
@@ -77,8 +79,10 @@ questions.
   defeaters. A forecaster never sees another forecaster's answer, the reader
   view, or an earlier probability.
 - Use subagents where the harness has them, or the panel command that the
-  project adapter names. Where a second model family is available, give it some
-  of the seats.
+  project adapter names. The adapter may name seats from several model
+  families. A seat that fails is replaced, so the panel still has five runs.
+  The seat of each run is saved in the log entry's `seats`, so later scores
+  can compare seats.
 - Combine binary answers by the mean in log-odds, after clipping each to
   [0.01, 0.99]. Combine categorical answers by the normalized geometric mean,
   after flooring each probability at 0.01. Record every run in the log entry's

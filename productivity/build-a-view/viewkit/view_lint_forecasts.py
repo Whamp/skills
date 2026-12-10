@@ -278,6 +278,15 @@ def check_panel_entry(entry: ForecastLogEntry, forecast: Forecast) -> list[LintF
             )
         ]
     findings: list[LintFinding] = []
+    if entry.seats is not None and len(entry.seats) != len(entry.runs):
+        findings.append(
+            LintFinding(
+                "panel-seats-mismatch",
+                entry.file,
+                f"seats names {len(entry.seats)} seats for {len(entry.runs)} runs; "
+                "give one seat per run, in the order of runs.",
+            )
+        )
     for index, run in enumerate(entry.runs):
         findings += _check_log_probability(run, forecast, entry.file, f"runs[{index}]")
     if findings or _check_log_probability(entry.p, forecast, entry.file, "p"):

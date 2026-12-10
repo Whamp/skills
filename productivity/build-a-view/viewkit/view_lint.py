@@ -6,7 +6,7 @@ Usage:
 Exit code 0 only when the package has zero errors. Every error has a stable
 rule id (listed in LINT_RULES below), a package-relative file and a one-line
 message that says what to fix. With --baseline, the checker also compares
-claims and the two append-only logs against a copy of the package from
+claims and the three append-only logs against a copy of the package from
 before the pass.
 
 To add a rule: register its id and requirement in LINT_RULES, emit it from a
@@ -36,8 +36,10 @@ from view_lint_claims import (
 )
 from view_lint_files import (
     check_history_against_baseline,
+    check_models,
     check_pass_numbers,
     check_passes,
+    check_reading_log,
     check_source_snapshots,
     check_view_config,
     check_view_markdown,
@@ -97,7 +99,7 @@ LINT_RULES: dict[str, str] = {
     "next-reading-overdue": "next_reading is on or after the latest pass date.",
     "assumption-not-load-bearing": "A conclusion or forecast reaches it.",
     "vulnerable-assumption-unquestioned": "A question names each open-doubt one.",
-    "dependency-unknown": "depends_on and answered_by name existing claims.",
+    "dependency-unknown": "depends_on, answered_by, raised_by name claims.",
     "dependency-cycle": "The dependency graph has no cycle.",
     "conclusion-unsupported": "Every conclusion reaches an evidence claim.",
     "conclusion-no-assumption": "Every conclusion reaches an assumption.",
@@ -105,7 +107,7 @@ LINT_RULES: dict[str, str] = {
     "claim-stale": "derived_pass >= changed_pass of every dependency.",
     "forecast-stale": "Latest log pass >= changed_pass of every dependency.",
     "claim-change-unrecorded": "With --baseline: a changed claim records the pass.",
-    "history-rewritten": "With --baseline: both .jsonl logs keep the baseline lines.",
+    "history-rewritten": "With --baseline: the .jsonl logs keep the baseline lines.",
     "pass-in-future": "No recorded pass is later than view.toml pass.",
     # forecasts.toml and forecast-log.jsonl (view_lint_forecasts.py).
     "forecast-resolution-empty": "Resolution rule, date and source are not empty.",
@@ -126,6 +128,7 @@ LINT_RULES: dict[str, str] = {
     "log-out-of-order": "Log dates and passes never go down.",
     "panel-runs-too-few": "A panel entry lists at least five runs.",
     "panel-mean-mismatch": "A panel p equals the pooled runs (tolerance 0.01).",
+    "panel-seats-mismatch": "A panel entry's seats has one seat per run.",
     # questions.toml (view_lint_forecasts.py).
     "question-scenario-unknown": "scenario is one of the scenario outcomes.",
     "question-p-event-invalid": "0 < p_event < 1.",
@@ -149,6 +152,13 @@ LINT_RULES: dict[str, str] = {
     "source-unlisted": "Every file in sources/ is in sources/index.toml.",
     "source-listed-missing": "Every sources/index.toml file exists.",
     "source-hash-mismatch": "sha256 matches the file.",
+    # models/ and reading-log.jsonl (view_lint_files.py).
+    "model-unindexed": "Every file in models/ has exactly one index entry.",
+    "model-file-missing": "Every models/index.toml entry names a file in models/.",
+    "model-claim-unknown": "A model's inputs and outputs name existing claims.",
+    "model-output-kind": "A model output is an inference or a conclusion.",
+    "model-output-not-dependent": "A model output depends on each model input.",
+    "reading-log-line-invalid": "A reading-log line names a source; claims >= 0.",
     "view-md-first-heading": "The first second-level heading is What changed.",
     "view-md-too-long": "VIEW.md has at most 900 words.",
 }
@@ -172,6 +182,8 @@ LINT_CHECKS: tuple[PackageCheck, ...] = (
     check_questions,
     check_passes,
     check_source_snapshots,
+    check_models,
+    check_reading_log,
     check_view_markdown,
 )
 
@@ -186,8 +198,8 @@ def check_view_package(
     """Run every lint rule on a loaded package; return all errors found.
 
     'baseline' is the package as it was before the current pass; when given,
-    changed claims must record the current pass, and forecast-log.jsonl and
-    passes.jsonl must start with the baseline's lines.
+    changed claims must record the current pass, and forecast-log.jsonl,
+    passes.jsonl and reading-log.jsonl must start with the baseline's lines.
     """
     findings = list(package.load_findings)
     for check in LINT_CHECKS:

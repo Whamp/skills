@@ -25,8 +25,9 @@ directory, which holds the checker and the documents. Read
 End on exactly one, and say which:
 
 - **unchanged**: every new source was read; none touched a claim, a reading or
-  a forecast. The pass is logged, and a new source that no corpus holds is
-  saved into `sources/` and indexed; nothing else in the package changes.
+  a forecast. The pass is logged, each source read is in the reading log, and
+  a new source that no corpus holds is saved into `sources/` and indexed;
+  nothing else in the package changes.
 - **updated**: one commit of changes that the checker accepts.
 - **blocked**: the pass could not finish. Restore the package to its state
   before the pass, commit nothing, and say exactly what blocked it.
@@ -57,8 +58,9 @@ reason in its last log entry.
 
 1. **Gather what is new.** Five lists:
    - sources published or ingested on or after the last `evidence_horizon`
-     that no claim cites yet and that bear on the question (the adapter's
-     command, plus any the owner handed you);
+     that no claim cites yet, that `reading-log.jsonl` does not name, and
+     that bear on the question (the adapter's command, plus any the owner
+     handed you);
    - forecasts whose `resolution_date` is today or earlier;
    - assumptions whose `next_reading` is today or earlier;
    - the current value of every signpost that can be read today, taken before
@@ -68,7 +70,7 @@ reason in its last log entry.
 
    With no new source, no due forecast, no due reading, no signpost value
    that differs from its recorded reading and no analysis to check again:
-   skip to step 8 with outcome `unchanged`.
+   skip to step 9 with outcome `unchanged`.
 
 2. **Source wave.** One reader per new source, run together. Short sources
    may share a reader. Each reader gets `reader-brief.md` and the output of
@@ -118,13 +120,27 @@ reason in its last log entry.
    does the statement still follow? Set `derived_pass`. When the statement or
    status changes, set `changed_pass` too; that makes the next layer stale.
    Repeat until the command lists nothing. A claim whose dependency is broken
-   cannot hold: narrow it, contest it or break it.
+   cannot hold: narrow it, contest it or break it. When an input of a script
+   in `models/` changed, run the script again before you re-derive its
+   outputs. A value the script sets by judgment is a premise in
+   `models/index.toml`, and its result is stated "under the model's
+   premises", never as a finding.
 
    Finish every change to claims and readings before the first panel run. A
    claim changed after a panel ran makes that forecast stale again in the
    same pass.
 
-6. **Re-forecast.** For each stale forecast: when a claim it rests on changed
+6. **Re-check the changed evidence.** Run `view_graph.py recheck <package>
+   --baseline <baseline>`. Give its list and the re-check brief in
+   `reader-brief.md` to a reader that did not propose these claims, on a
+   model from a different family when the adapter names one that is
+   available. Fix each fault it returns through the decisions file and
+   `view_apply.py apply`, then repeat step 5. When a fault recurs in one
+   source or one kind of error, have every claim from that source or of that
+   kind re-checked, not the whole package. Stop after two rounds and list
+   what is left in the report.
+
+7. **Re-forecast.** For each stale forecast: when a claim it rests on changed
    its statement or status, run the panel again with the brief and the current
    claims; when only a defeater or a supporting figure changed, log an
    `update` entry with the reason. An `update` entry keeps the last
@@ -138,7 +154,7 @@ reason in its last log entry.
    probabilities, add questions from new panel disagreement, and reorder.
    Run `view_score.py score <package>` when a forecast resolved.
 
-7. **Rewrite the reader view.** Lead `## What changed` with this pass: what
+8. **Rewrite the reader view.** Lead `## What changed` with this pass: what
    arrived, which claims moved, the probabilities before and after, any fired
    trigger and its action, and the score of any resolved forecast. Name each
    **correction**: a statement in the earlier reader view, or in earlier
@@ -146,22 +162,25 @@ reason in its last log entry.
    A statement that was right then, and that new evidence has since changed,
    is an ordinary update, not a correction.
 
-8. **Close the pass.** Run `view_graph.py close <package> --baseline
-   <baseline>`, with one `--correction TEXT` for each correction step 7
+9. **Close the pass.** Run `view_graph.py close <package> --baseline
+   <baseline>`, with one `--correction TEXT` for each correction step 8
    named, where TEXT says what was wrong and what is right. It prints the pass line's `new_sources`, `changed_claims`,
    `fired_triggers`, `interrupt` and any `corrections`. Append the pass line
    to `passes.jsonl` with those, the outcome and the new `evidence_horizon`. Run
    `view_lint.py <package> --baseline <baseline>` until it reports zero
    errors. For `unchanged`, only `view.toml`'s pass number, `passes.jsonl`,
-   the source index and saved source files differ from the baseline. Commit once, the way the adapter
+   `reading-log.jsonl`, the source index and saved source files differ from
+   the baseline. Commit once, the way the adapter
    says.
 
-9. **Tell the owner, or stay quiet.** When `interrupt` is true, send the
+10. **Tell the owner, or stay quiet.** When `interrupt` is true, send the
    owner the pass's `corrections` first, when it has any, then the
    `## What changed` section and the action a fired trigger names, the way
    the adapter says. With no way named, lead your report with them. When
    `interrupt` is false, the pass line is the whole report, unless the
-   adapter asks for a full report.
+   adapter asks for a full report. In any report or answer to the owner,
+   each figure from the package carries its claim id, and a figure that no
+   claim holds is labelled "unchecked".
 
 ## Triage
 
