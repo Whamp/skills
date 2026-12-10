@@ -19,6 +19,7 @@ from view_package_fixture import (
 )
 
 view_graph = load_viewkit_module("view_graph")
+view_lint = load_viewkit_module("view_lint")
 view_package = load_viewkit_module("view_package")
 
 CLAIM_HEADER_PASS_ONE = "changed_pass = 1\nderived_pass = 1"
@@ -216,6 +217,57 @@ class AssumptionAndInterruptTests(GraphTestCase):
         log_scenarios(0.373, 0.333)  # glut moved 0.10 from 0.273: interrupt
         self.assertTrue(decision())
 
+    def test_a_pass_that_interrupted_for_corrections_is_the_reference(self) -> None:
+        def log_pass(number: int, glut: float, **fields: object) -> None:
+            replace_in_file(
+                self.package, "view.toml", f"pass = {number - 1}", f"pass = {number}"
+            )
+            append_jsonl(
+                self.package,
+                "forecast-log.jsonl",
+                {
+                    "forecast": "f-scenarios",
+                    "date": "2026-12-16",
+                    "pass": number,
+                    "basis": "update",
+                    "p": {
+                        "glut": glut,
+                        "split": round(0.706 - glut, 3),
+                        "shortage": 0.294,
+                    },
+                    "reason": "Moved.",
+                },
+            )
+            append_jsonl(
+                self.package,
+                "passes.jsonl",
+                {
+                    "pass": number,
+                    "date": "2026-12-16",
+                    "kind": "maintain",
+                    "outcome": "updated",
+                    "evidence_horizon": "2026-12-16",
+                    "new_sources": [],
+                    "changed_claims": [],
+                    "fired_triggers": [],
+                    "interrupt": False,
+                    "summary": "Maintain pass.",
+                    **fields,
+                },
+            )
+
+        def decision() -> bool:
+            package = view_package.load_view_package(self.package)
+            return view_graph.compute_interrupt(package).expected
+
+        log_pass(2, 0.323)  # 0.05 from pass 1
+        self.assertFalse(decision())
+        log_pass(3, 0.323, interrupt=True, corrections=["A wrong statement."])
+        self.assertTrue(decision())
+        # 0.10 from pass 1 but 0.05 from pass 3, which showed the owner 0.323.
+        log_pass(4, 0.373)
+        self.assertFalse(decision())
+
 
 def run_graph_cli_with_stderr(*args: str) -> tuple[int, str, str]:
     """Run view_graph.main and return (exit code, stdout, stderr)."""
@@ -252,6 +304,7 @@ class PendingPassInterruptTests(GraphTestCase):
             output.splitlines()[:2],
             ["interrupt: false", "  for pass 2 (pending, not yet in passes.jsonl)"],
         )
+        self.assertIn("corrections are not counted until close --correction", output)
 
     def test_pending_pass_reads_fired_triggers_from_the_claims(self) -> None:
         start_pass_two(self.package)
@@ -402,6 +455,57 @@ class CloseTests(unittest.TestCase):
         fields = json.loads(output)
         self.assertEqual(fields["new_sources"], ["corpus:new-survey"])
         self.assertEqual(fields["changed_claims"], ["c-e4"])
+
+    def test_close_correction_interrupts_and_its_line_lints_clean(self) -> None:
+        start_pass_two(self.package)
+        correction = "VIEW.md said vacancy was 3.1%; the survey it cited says 3.6%."
+        code, output, errors = run_graph_cli_with_stderr(
+            "close",
+            str(self.package),
+            "--baseline",
+            str(self.baseline),
+            "--correction",
+            correction,
+        )
+        self.assertEqual(code, 0)
+        fields = json.loads(output)
+        self.assertEqual(
+            (fields["interrupt"], fields["corrections"]), (True, [correction])
+        )
+        self.assertIn(
+            "interrupt because it corrects 1 statement(s) the owner was told", errors
+        )
+        append_jsonl(
+            self.package,
+            "passes.jsonl",
+            {
+                **fields,
+                "date": "2026-12-16",
+                "kind": "maintain",
+                "outcome": "unchanged",
+                "evidence_horizon": "2026-12-16",
+                "summary": "Corrected an earlier statement.",
+            },
+        )
+        findings = view_lint.lint_view_package_dir(self.package, self.baseline)
+        self.assertEqual([(f.rule, f.file, f.message) for f in findings], [])
+
+    def test_close_refuses_a_blank_correction(self) -> None:
+        start_pass_two(self.package)
+        for blank in ("", "   "):
+            with self.subTest(correction=blank):
+                code, output, errors = run_graph_cli_with_stderr(
+                    "close",
+                    str(self.package),
+                    "--baseline",
+                    str(self.baseline),
+                    "--correction",
+                    "A real correction.",
+                    "--correction",
+                    blank,
+                )
+                self.assertEqual((code, output), (2, ""))
+                self.assertIn("--correction is empty", errors)
 
     def test_close_refuses_when_no_pass_is_pending(self) -> None:
         code, output, errors = self.close()

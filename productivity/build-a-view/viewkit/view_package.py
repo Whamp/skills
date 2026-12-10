@@ -63,6 +63,7 @@ class FieldType(Enum):
     CLOCK = 'a date written YYYY-MM-DD, YYYY-MM or YYYY, or "unknown"'
     NUMBER_OR_BOOLEAN = "a number, or true or false"
     TEXT_LIST = "a list of strings"
+    NONEMPTY_TEXT_LIST = "a list of non-empty strings"
     PROBABILITY = "a number, or a table of outcome = number"
     PROBABILITY_TABLE = "a table of outcome = number"
     LIST = "a list"
@@ -348,6 +349,7 @@ PASS_FIELDS: tuple[FieldSpec, ...] = (
     FieldSpec("changed_claims", FieldType.TEXT_LIST),
     FieldSpec("fired_triggers", FieldType.TEXT_LIST),
     FieldSpec("interrupt", FieldType.BOOLEAN),
+    FieldSpec("corrections", FieldType.NONEMPTY_TEXT_LIST, required=optional_field),
 )
 
 SOURCE_INDEX_FIELDS: tuple[FieldSpec, ...] = (
@@ -458,6 +460,10 @@ def _matches_field_type(value: object, field_type: FieldType) -> bool:
             return isinstance(value, bool) or _as_number(value) is not None
         case FieldType.TEXT_LIST:
             return isinstance(value, list) and all(isinstance(v, str) for v in value)
+        case FieldType.NONEMPTY_TEXT_LIST:
+            return isinstance(value, list) and all(
+                isinstance(v, str) and v.strip() for v in value
+            )
         case FieldType.PROBABILITY:
             return read_log_probability(value) is not None
         case FieldType.PROBABILITY_TABLE:
@@ -725,6 +731,8 @@ class PassRecord:
     changed_claims: tuple[str, ...]
     fired_triggers: tuple[str, ...]
     interrupt: bool
+    # Statements the owner was told earlier that this pass found wrong.
+    corrections: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -1109,6 +1117,7 @@ def _build_pass(file: str, record: Mapping[str, object]) -> PassRecord:
         changed_claims=_text_list(record, "changed_claims"),
         fired_triggers=_text_list(record, "fired_triggers"),
         interrupt=_flag(record, "interrupt"),
+        corrections=_text_list(record, "corrections"),
     )
 
 
