@@ -14,7 +14,7 @@ CLI:
     python3 view_graph.py unused <package>
     python3 view_graph.py brief <package> <forecast-id> [--today DATE]
     python3 view_graph.py digest <package>
-    python3 view_graph.py close <package> --baseline <dir>
+    python3 view_graph.py close <package> --baseline <dir> [--correction TEXT]...
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ import datetime
 import json
 import re
 import sys
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -291,19 +291,23 @@ def is_pass_pending(package: ViewPackage) -> bool:
     return package.view.pass_number > logged
 
 
-def compute_interrupt(package: ViewPackage) -> InterruptDecision | None:
+def compute_interrupt(
+    package: ViewPackage, pending_corrections: Sequence[str] = ()
+) -> InterruptDecision | None:
     """Decide whether the pass being closed must interrupt the owner.
 
     That pass is the pending one when view.toml's pass is later than the last
     line of passes.jsonl; its fired triggers then come from the claims'
-    fired_pass. Otherwise it is the last logged pass, with its fired_triggers.
-    None when view.toml is missing, or there is neither a logged nor a
-    pending pass.
+    fired_pass, and its corrections are pending_corrections, since only the
+    pass line records them. Otherwise it is the last logged pass, with its
+    fired_triggers and corrections. None when view.toml is missing, or there
+    is neither a logged nor a pending pass.
 
     True when it is pass 1; or [interrupt].triggers is true and triggers
-    fired; or some scenario moved by at least probability_move since the end
-    of the last earlier pass whose interrupt was true; or the scenario
-    forecast was replaced since that pass.
+    fired; or the pass corrects statements the owner was told; or some
+    scenario moved by at least probability_move since the end of the last
+    earlier pass whose interrupt was true; or the scenario forecast was
+    replaced since that pass.
     """
     if package.view is None:
         return None
@@ -311,10 +315,12 @@ def compute_interrupt(package: ViewPackage) -> InterruptDecision | None:
     if pending:
         pass_number = package.view.pass_number
         fired = tuple(sorted(find_fired_triggers(package, pass_number)))
+        corrections = tuple(pending_corrections)
         earlier = [p for p in package.passes if p.interrupt]
     elif package.passes:
         last = package.passes[-1]
         pass_number, fired = last.pass_number, last.fired_triggers
+        corrections = last.corrections
         earlier = [p for p in package.passes[:-1] if p.interrupt]
     else:
         return None
@@ -323,6 +329,10 @@ def compute_interrupt(package: ViewPackage) -> InterruptDecision | None:
         reasons.append("it is pass 1")
     if package.view.triggers and fired:
         reasons.append(f"triggers fired: {', '.join(fired)}")
+    if corrections:
+        reasons.append(
+            f"it corrects {len(corrections)} statement(s) the owner was told"
+        )
     current = scenario_probabilities_at_end_of_pass(package, pass_number)
     if earlier and current is not None:
         reference_pass = earlier[-1].pass_number
@@ -635,6 +645,7 @@ class PassClose:
     new_sources: tuple[str, ...]
     changed_claims: tuple[str, ...]
     fired_triggers: tuple[str, ...]
+    corrections: tuple[str, ...]
     interrupt: InterruptDecision
 
 
@@ -643,16 +654,20 @@ def _cited_source_ids(package: ViewPackage) -> set[str]:
     return cited | {entry.id for entry in package.sources or []}
 
 
-def compute_pass_close(package: ViewPackage, baseline: ViewPackage) -> PassClose | None:
+def compute_pass_close(
+    package: ViewPackage, baseline: ViewPackage, corrections: Sequence[str] = ()
+) -> PassClose | None:
     """Compute pass, new_sources, changed_claims, fired_triggers and interrupt.
 
-    'baseline' is the package before the pass. None when no pass is pending
-    (view.toml's pass already has its passes.jsonl line). new_sources holds
-    the sources that a claim cites or sources/index.toml lists now but not in
-    the baseline; a corpus source that bears on no claim leaves no trace, so
-    the lead adds it by hand.
+    'baseline' is the package before the pass. 'corrections' names each
+    statement the owner was told earlier that this pass found wrong; any
+    makes interrupt true. None when no pass is pending (view.toml's pass
+    already has its passes.jsonl line). new_sources holds the sources that a
+    claim cites or sources/index.toml lists now but not in the baseline; a
+    corpus source that bears on no claim leaves no trace, so the lead adds it
+    by hand.
     """
-    interrupt = compute_interrupt(package)
+    interrupt = compute_interrupt(package, corrections)
     if interrupt is None or not interrupt.pending:
         return None
     changed = [
@@ -669,6 +684,7 @@ def compute_pass_close(package: ViewPackage, baseline: ViewPackage) -> PassClose
         fired_triggers=tuple(
             sorted(find_fired_triggers(package, interrupt.pass_number))
         ),
+        corrections=tuple(corrections),
         interrupt=interrupt,
     )
 
@@ -714,6 +730,14 @@ def _build_argument_parser() -> argparse.ArgumentParser:
         required=True,
         help="a copy of the package from before the pass",
     )
+    close_parser.add_argument(
+        "--correction",
+        action="append",
+        default=[],
+        metavar="TEXT",
+        help="a statement the owner was told earlier that this pass found wrong, "
+        "with what is right; repeat once per statement",
+    )
     return parser
 
 
@@ -752,6 +776,8 @@ def _run_interrupt(package: ViewPackage) -> int:
     print(f"  for pass {decision.pass_number} ({state})")
     for reason in decision.reasons:
         print(f"  because {reason}")
+    if decision.pending:
+        print("  corrections are not counted until close --correction")
     return 0
 
 
@@ -764,8 +790,10 @@ def _run_brief(package: ViewPackage, forecast_id: str, today: datetime.date) -> 
     return 0
 
 
-def _run_close(package: ViewPackage, baseline_dir: Path) -> int:
-    close = compute_pass_close(package, load_view_package(baseline_dir))
+def _run_close(
+    package: ViewPackage, baseline_dir: Path, corrections: Sequence[str]
+) -> int:
+    close = compute_pass_close(package, load_view_package(baseline_dir), corrections)
     if close is None:
         print(
             "No pending pass: view.toml's pass already has its passes.jsonl line, "
@@ -781,6 +809,8 @@ def _run_close(package: ViewPackage, baseline_dir: Path) -> int:
         "fired_triggers": list(close.fired_triggers),
         "interrupt": close.interrupt.expected,
     }
+    if close.corrections:
+        fields["corrections"] = list(close.corrections)
     print(json.dumps(fields))
     for reason in close.interrupt.reasons:
         print(f"interrupt because {reason}", file=sys.stderr)
@@ -818,7 +848,7 @@ def main(argv: list[str] | None = None) -> int:
             _print_claim_text(build_reader_digest(package), "digest")
             return 0
         case "close":
-            return _run_close(package, args.baseline)
+            return _run_close(package, args.baseline, args.correction)
         case _:
             return _run_stale(package)
 

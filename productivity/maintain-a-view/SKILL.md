@@ -145,9 +145,10 @@ reason in its last log entry.
    that this pass found wrong.
 
 8. **Close the pass.** Run `view_graph.py close <package> --baseline
-   <baseline>`: it prints the pass line's `new_sources`, `changed_claims`,
-   `fired_triggers` and `interrupt`. Append the pass line to `passes.jsonl`
-   with those, the outcome and the new `evidence_horizon`. Run
+   <baseline>`, with one `--correction TEXT` for each wrong statement step 7
+   named: it prints the pass line's `new_sources`, `changed_claims`,
+   `fired_triggers`, `interrupt` and any `corrections`. Append the pass line
+   to `passes.jsonl` with those, the outcome and the new `evidence_horizon`. Run
    `view_lint.py <package> --baseline <baseline>` until it reports zero
    errors. For `unchanged`, only `view.toml`'s pass number, `passes.jsonl`,
    the source index and saved source files differ from the baseline. Commit once, the way the adapter
@@ -156,8 +157,8 @@ reason in its last log entry.
 9. **Tell the owner, or stay quiet.** When `interrupt` is true, send the
    owner the `## What changed` section and the action a fired trigger names,
    the way the adapter says. With no way named, lead your report with them.
-   When it is false, the pass line is the whole report, unless the adapter
-   asks for a full report.
+   When the pass has `corrections`, they come first. When it is false, the
+   pass line is the whole report, unless the adapter asks for a full report.
 
 ## Triage
 

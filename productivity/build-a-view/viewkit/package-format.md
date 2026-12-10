@@ -326,17 +326,23 @@ how = ""                         # required for acquire: where the answer can be
 
 - `outcome` of a maintain pass is `unchanged`, `updated` or `blocked`.
 - `evidence_horizon` is the latest publication date the pass looked at.
+- `corrections` (optional) lists each statement the owner was given earlier,
+  in an earlier `VIEW.md` or report, that this pass found wrong, with what is
+  right. **[lint]** When present it is a list of non-empty strings.
 - **[lint]** The last line's `pass` equals `view.toml pass`. Pass numbers rise by one.
 - **[lint]** `fired_triggers` of pass N is exactly the set of assumptions whose
   `fired_pass` is N.
 - **[lint]** `interrupt` of the last pass is true exactly when it is pass 1,
-  or `triggers` is true and `fired_triggers` is not empty, or some scenario's
+  or `triggers` is true and `fired_triggers` is not empty, or `corrections`
+  is not empty, or some scenario's
   probability differs by at least `probability_move` from its value at the
   end of the last earlier pass with `interrupt` true, or the scenario forecast
   was replaced since that pass (the old one is `void` and `[base_rate].forecast`
   names a new one).
   `view_graph.py interrupt <package>` computes it. While a pass is running
-  (`view.toml pass` is above the last line's pass), it answers for that pass.
+  (`view.toml pass` is above the last line's pass), it answers for that pass
+  without its corrections, which only `close --correction` and the pass line
+  carry.
 
 ## sources/index.toml
 
@@ -387,5 +393,7 @@ Each tool prints `--help`. None of them writes outside the package it names.
   claim's text states a probability of the view.
 - `view_score.py pool <runs.jsonl> --package <package> --forecast <id>
   --reason TEXT` combines panel runs and prints the `forecast-log.jsonl` line.
-- `view_graph.py close <package> --baseline DIR` prints the pass line's
-  `new_sources`, `changed_claims`, `fired_triggers` and `interrupt`.
+- `view_graph.py close <package> --baseline DIR [--correction TEXT]...` prints
+  the pass line's `new_sources`, `changed_claims`, `fired_triggers` and
+  `interrupt`, and `corrections` when any `--correction` is given (one per
+  corrected statement).

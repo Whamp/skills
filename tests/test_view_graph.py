@@ -19,6 +19,7 @@ from view_package_fixture import (
 )
 
 view_graph = load_viewkit_module("view_graph")
+view_lint = load_viewkit_module("view_lint")
 view_package = load_viewkit_module("view_package")
 
 CLAIM_HEADER_PASS_ONE = "changed_pass = 1\nderived_pass = 1"
@@ -252,6 +253,7 @@ class PendingPassInterruptTests(GraphTestCase):
             output.splitlines()[:2],
             ["interrupt: false", "  for pass 2 (pending, not yet in passes.jsonl)"],
         )
+        self.assertIn("corrections are not counted until close --correction", output)
 
     def test_pending_pass_reads_fired_triggers_from_the_claims(self) -> None:
         start_pass_two(self.package)
@@ -402,6 +404,40 @@ class CloseTests(unittest.TestCase):
         fields = json.loads(output)
         self.assertEqual(fields["new_sources"], ["corpus:new-survey"])
         self.assertEqual(fields["changed_claims"], ["c-e4"])
+
+    def test_close_correction_interrupts_and_its_line_lints_clean(self) -> None:
+        start_pass_two(self.package)
+        correction = "VIEW.md said vacancy was 3.1%; the survey says 3.6%."
+        code, output, errors = run_graph_cli_with_stderr(
+            "close",
+            str(self.package),
+            "--baseline",
+            str(self.baseline),
+            "--correction",
+            correction,
+        )
+        self.assertEqual(code, 0)
+        fields = json.loads(output)
+        self.assertEqual(
+            (fields["interrupt"], fields["corrections"]), (True, [correction])
+        )
+        self.assertIn(
+            "interrupt because it corrects 1 statement(s) the owner was told", errors
+        )
+        append_jsonl(
+            self.package,
+            "passes.jsonl",
+            {
+                **fields,
+                "date": "2026-12-16",
+                "kind": "maintain",
+                "outcome": "unchanged",
+                "evidence_horizon": "2026-12-16",
+                "summary": "Corrected an earlier statement.",
+            },
+        )
+        findings = view_lint.lint_view_package_dir(self.package, self.baseline)
+        self.assertEqual([(f.rule, f.file, f.message) for f in findings], [])
 
     def test_close_refuses_when_no_pass_is_pending(self) -> None:
         code, output, errors = self.close()

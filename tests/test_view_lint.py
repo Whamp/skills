@@ -997,5 +997,32 @@ class RuleBoundaryTests(ViewPackageTestCase):
         self.assertEqual(self.lint(with_baseline=False), [])
 
 
+CORRECTION = "VIEW.md said vacancy was 3.1%; the survey says 3.6%."
+
+
+class PassCorrectionTests(ViewPackageTestCase):
+    def log_pass_two(self, **fields: object) -> None:
+        """Log maintain pass 2, which moves nothing, with extra line fields."""
+        advance_to_pass_two(self.package)
+        edit_jsonl_line(
+            self.package, "passes.jsonl", 2, lambda record: record.update(fields)
+        )
+
+    def test_corrections_require_interrupt(self) -> None:
+        self.log_pass_two(corrections=[CORRECTION])
+        self.assertIn(("interrupt-mismatch", "passes.jsonl:2"), self.lint(False))
+
+    def test_corrections_with_interrupt_lint_clean(self) -> None:
+        self.log_pass_two(corrections=[CORRECTION], interrupt=True)
+        self.assertEqual(self.lint(False), [])
+
+    def test_corrections_must_be_a_list_of_non_empty_strings(self) -> None:
+        for slot, value in enumerate((CORRECTION, [""], [" "], [3])):
+            with self.subTest(corrections=value):
+                self.package = write_valid_view_package(self.parent, f"m-{slot}")
+                self.log_pass_two(corrections=value, interrupt=True)
+                self.assertIn(("field-type", "passes.jsonl:2"), self.lint(False))
+
+
 if __name__ == "__main__":
     unittest.main()
