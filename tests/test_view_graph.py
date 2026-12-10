@@ -392,7 +392,9 @@ class BriefAndDigestTests(GraphTestCase):
         claim = package.claims["c-i1"]
         for statement, flagged in (
             ("The forecast panel put glut at 0.27.", True),
+            ("Split was 0.58 and shortage 0.24 in pass 2.", True),
             ("The forecast says rents hold.", False),
+            ("The claim was narrowed in pass 2.", False),
             ("Rents fell to 0.27 of their peak.", False),
             ("The index was 3.58 in the forecast window.", False),
         ):

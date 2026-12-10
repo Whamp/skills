@@ -407,7 +407,7 @@ def find_unused_evidence(package: ViewPackage) -> list[str]:
 _CLAIM_KIND_ORDER = ("conclusion", "assumption", "inference", "evidence")
 # A decimal probability such as 0.58 or .58; not 3.58, not 0.58.1.
 _DECIMAL_PROBABILITY = re.compile(r"(?<![\w.])0?\.\d+(?!\w|\.\d)")
-_FORECAST_WORDS = re.compile(r"\b(?:panel|forecast\w*)\b", re.IGNORECASE)
+_FORECAST_WORDS = re.compile(r"\b(?:panel|forecast\w*|pass\s+\d+)\b", re.IGNORECASE)
 _SENTENCE_END = re.compile(r"(?<=[.!?;])\s+")
 
 
@@ -435,7 +435,8 @@ def find_forecast_leaks(claims: Iterable[Claim]) -> list[ForecastLeak]:
     A claim or defeater never states the view's forecast probability or what
     the panel said (claims-and-defeaters.md). This flags each sentence of a
     non-evidence statement, or of any defeater's text or answer, that holds a
-    decimal probability and the word "panel" or "forecast". Evidence
+    decimal probability and the word "panel" or "forecast", or a pass number
+    such as "pass 2" (a probability the view held in an earlier pass). Evidence
     statements are left out: a source may publish its own forecast.
     """
     leaks: list[ForecastLeak] = []
