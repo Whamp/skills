@@ -56,8 +56,9 @@ reason in its last log entry.
    directory. Set `pass` in `view.toml` to the next number.
 
 1. **Gather what is new.** Five lists:
-   - sources published or ingested after the last `evidence_horizon` that bear
-     on the question (the adapter's command, plus any the owner handed you);
+   - sources published or ingested on or after the last `evidence_horizon`
+     that no claim cites yet and that bear on the question (the adapter's
+     command, plus any the owner handed you);
    - forecasts whose `resolution_date` is today or earlier;
    - assumptions whose `next_reading` is today or earlier;
    - the current value of every signpost that can be read today, taken before
@@ -65,8 +66,9 @@ reason in its last log entry.
    - analysis given to the owner since the last pass that is not in the
      package, each point checked again against its primary source.
 
-   When nothing on them changes a claim, a reading or a forecast, skip to
-   step 8 with outcome `unchanged`.
+   With no new source, no due forecast, no due reading, no signpost value
+   that differs from its recorded reading and no analysis to check again:
+   skip to step 8 with outcome `unchanged`.
 
 2. **Source wave.** One reader per new source, run together. Short sources
    may share a reader. Each reader gets `reader-brief.md` and the output of
@@ -77,7 +79,8 @@ reason in its last log entry.
 3. **Record the evidence.** Run `view_apply.py check` on the proposals.
    Decide each proposed item, write the decisions file, and run
    `view_apply.py apply`; it adds the accepted items and the saved sources,
-   and stamps the passes. Accept one evidence claim for each
+   and stamps the passes. A source that changes nothing is still saved and
+   indexed this way, with no item accepted. Accept one evidence claim for each
    distinct fact that changes a claim, a reading or a forecast. A fact that
    several sources repeat gets one claim, from the source closest to its
    origin. Then change the claim it touches:
@@ -96,8 +99,10 @@ reason in its last log entry.
    reading with its evidence claim and set the next date. A new source that
    states a signpost's value is a reading whenever it arrives: record it in
    this pass, even when `next_reading` is later. When a reading meets
-   its trigger, set `fired_pass` and `status = "broken"` (`view_apply.py
-   apply` does this for a reading it records). A reading that
+   its trigger, set `fired_pass` and `status = "broken"`. To record a
+   reading, add it to the decisions file under `edits` and run
+   `view_apply.py apply` again; it sets both when the reading meets the
+   trigger. A reading that
    cannot be taken moves the date and adds a `[[gap]]`. For each due forecast,
    apply its `resolution_rule` to its `resolution_source`, record the outcome
    with an evidence claim, and delete the open questions that named it. An
@@ -126,7 +131,8 @@ reason in its last log entry.
    probability, unless a resolved question's conditional probabilities give
    the new one; any other move needs the panel. A resolved forecast is
    finished and is never stale. `view_graph.py brief <package> <forecast-id>`
-   prints each forecaster's material, and `view_score.py pool` combines the
+   prints each forecaster's material, and `view_score.py pool <runs.jsonl>
+   --package <package> --forecast <forecast-id> --reason TEXT` combines the
    runs into the log line.
    Recompute each open question's three probabilities against the new scenario
    probabilities, add questions from new panel disagreement, and reorder.

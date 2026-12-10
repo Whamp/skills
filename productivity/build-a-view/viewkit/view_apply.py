@@ -46,7 +46,8 @@ file only when its content changes, so a second run changes nothing:
   staged_sources entry with sha256 and first_pass.
 - new_claims: inferences, assumptions and conclusions; defeaters as above.
 - edits: changes to claims already in the package. A defeater is named by
-  words that occur in its text only. A reading that meets the trigger sets
+  whole words that occur in its text only. A list field of another shape is an
+  error. A reading that meets the trigger sets
   fired_pass and changed_pass to the pass, and status "broken". Every edited claim is re-derived.
 - rederived: claims re-checked with no change (derived_pass only).
 """
@@ -60,6 +61,7 @@ import datetime
 import hashlib
 import json
 import math
+import re
 import shutil
 import sys
 from collections.abc import Mapping, Sequence
@@ -557,6 +559,11 @@ def _string_list(value: object) -> list[str] | None:
     return value
 
 
+def _is_plain_file_name(name: str) -> bool:
+    """True for one file name: no folder part, so it stays in its folder."""
+    return bool(name) and name not in (".", "..") and Path(name).name == name
+
+
 def read_decisions(path: Path) -> JsonObject:
     """Read a decisions file; raise DecisionError when it is not usable."""
     try:
@@ -600,17 +607,25 @@ def _decided_evidence(
 
 def _claim_text_write(
     package: ViewPackage, record: JsonObject, plan: ApplyPlan
-) -> None:
-    """Plan a claim file write when its text differs from the file on disk."""
-    path = package.root / CLAIMS_DIR / f"{record['id']}.toml"
+) -> bool:
+    """Plan a claim file write when its text differs; True when one is planned."""
+    claim_id = str(record["id"])
+    if not _is_plain_file_name(claim_id):
+        plan.errors.append(
+            f"{claim_id}: a claim id is one file name, with no folder part"
+        )
+        return False
+    path = package.root / CLAIMS_DIR / f"{claim_id}.toml"
     try:
         text = format_claim_toml(record)
     except DecisionError as error:
-        plan.errors.append(f"{record['id']}: {error}")
-        return
+        plan.errors.append(f"{claim_id}: {error}")
+        return False
     current = path.read_text(encoding="utf-8") if path.is_file() else None
-    if text != current:
-        plan.writes.append(PlannedWrite(path, text))
+    if text == current:
+        return False
+    plan.writes.append(PlannedWrite(path, text))
+    return True
 
 
 def _new_in_this_pass(package: ViewPackage, claim_id: str, plan: ApplyPlan) -> bool:
@@ -644,6 +659,11 @@ def _plan_sources(
     added: dict[str, JsonObject] = {}
     new_entries: list[str] = []
     for name in names:
+        if not _is_plain_file_name(name):
+            plan.errors.append(
+                f"source {name}: a source is one file name, with no folder part"
+            )
+            continue
         staged = proposals.staged.get(name)
         source = staged_dir / name if staged_dir else None
         if staged is None or source is None or not source.is_file():
@@ -719,20 +739,22 @@ def _plan_evidence(
         _claim_text_write(package, record, plan)
 
 
-def _stamp_fired_trigger(
-    record: dict[str, object], pass_number: int, plan: ApplyPlan
-) -> None:
-    """A reading that meets its trigger fires it: fired_pass, broken, changed."""
+def _stamp_fired_trigger(record: dict[str, object], pass_number: int) -> bool:
+    """A reading that meets its trigger fires it: fired_pass, broken, changed.
+
+    Return True when this call fired the trigger.
+    """
     claim = build_claim(f"{CLAIMS_DIR}/{record.get('id')}.toml", record)
     if (
-        claim.kind == "assumption"
-        and claim.fired_pass == 0
-        and reading_meets_trigger(claim)
+        claim.kind != "assumption"
+        or claim.fired_pass != 0
+        or not reading_meets_trigger(claim)
     ):
-        record["fired_pass"] = pass_number
-        record["status"] = "broken"
-        record["changed_pass"] = pass_number
-        plan.fired.append(claim.id)
+        return False
+    record["fired_pass"] = pass_number
+    record["status"] = "broken"
+    record["changed_pass"] = pass_number
+    return True
 
 
 def _plan_new_claims(
@@ -756,7 +778,10 @@ def _plan_new_claims(
             continue
         if not _new_in_this_pass(package, claim_id, plan):
             continue
-        defeaters = _object_list(entry.get("defeaters", [])) or []
+        defeaters = _object_list(entry.get("defeaters", []))
+        if defeaters is None:
+            plan.errors.append(f"new claim {claim_id}: defeaters must be a list")
+            continue
         record: dict[str, object] = {
             **{k: v for k, v in entry.items() if k != "defeaters"},
             "status": entry.get("status", "holds"),
@@ -768,12 +793,13 @@ def _plan_new_claims(
             record["fired_pass"] = 0
         if defeaters:
             record["defeater"] = [_defeater_record(d, pass_number) for d in defeaters]
-        _stamp_fired_trigger(record, pass_number, plan)
+        fired = _stamp_fired_trigger(record, pass_number)
         plan.errors += [
             f"new claim {claim_id}: {f.message}"
             for f in validate_record_fields(record, CLAIM_FIELDS, claim_id, "claim")
         ]
-        _claim_text_write(package, record, plan)
+        if _claim_text_write(package, record, plan) and fired:
+            plan.fired.append(claim_id)
         written.append(claim_id)
     return written
 
@@ -788,7 +814,8 @@ def _change_defeater(
     unknown = _unknown_keys(change, DEFEATER_CHANGE_KEYS)
     if unknown or not isinstance(match, str) or not match:
         return f"change_defeaters needs a non-empty match; unknown fields {unknown}"
-    hits = [d for d in defeaters if match in str(d.get("text", ""))]
+    whole_words = re.compile(rf"(?<!\w){re.escape(match)}(?!\w)")
+    hits = [d for d in defeaters if whole_words.search(str(d.get("text", "")))]
     if len(hits) != 1:
         return f"change_defeaters match {match!r} names {len(hits)} defeaters, not 1"
     defeater = hits[0]
@@ -816,18 +843,33 @@ def apply_claim_edit(
         if key in edit:
             new[key] = edit[key]
     depends_on = _string_list(new.get("depends_on", [])) or []
-    added = _string_list(edit.get("add_depends_on", [])) or []
-    removed = _string_list(edit.get("remove_depends_on", [])) or []
+    added = _string_list(edit.get("add_depends_on", []))
+    removed = _string_list(edit.get("remove_depends_on", []))
+    new_defeaters = _object_list(edit.get("add_defeaters", []))
+    changes = _object_list(edit.get("change_defeaters", []))
+    # A list field of another shape is an error: read as empty, the edit
+    # would be dropped while the claim was still stamped as re-derived.
+    errors += [
+        f"{key} must be a list of {members}"
+        for key, value, members in (
+            ("add_depends_on", added, "claim ids"),
+            ("remove_depends_on", removed, "claim ids"),
+            ("add_defeaters", new_defeaters, "defeater objects"),
+            ("change_defeaters", changes, "change objects"),
+        )
+        if value is None
+    ]
+    added, removed = added or [], removed or []
     new["depends_on"] = [d for d in depends_on if d not in removed] + [
         d for d in added if d not in depends_on
     ]
     defeaters: list[dict[str, object]] = [
         dict(d) for d in _object_list(new.get("defeater", [])) or []
     ]
-    for entry in _object_list(edit.get("add_defeaters", [])) or []:
+    for entry in new_defeaters or []:
         if not any(d.get("text") == entry.get("text") for d in defeaters):
             defeaters.append(_defeater_record(entry, pass_number))
-    for change in _object_list(edit.get("change_defeaters", [])) or []:
+    for change in changes or []:
         error = _change_defeater(defeaters, change, pass_number)
         if error:
             errors.append(error)
@@ -873,13 +915,19 @@ def _plan_edits(
         new, errors = apply_claim_edit(
             _read_claim_record(package, claim_id), edit, pass_number
         )
-        _stamp_fired_trigger(new, pass_number, plan)
+        fired = _stamp_fired_trigger(new, pass_number)
+        if new.get("fired_pass") and new.get("status") != "broken":
+            errors.append(
+                "a fired assumption stays broken; its status cannot be "
+                f"{new.get('status')!r}"
+            )
         plan.errors += [f"edit {claim_id}: {e}" for e in errors]
         plan.errors += [
             f"edit {claim_id}: {f.message}"
             for f in validate_record_fields(new, CLAIM_FIELDS, claim_id, "claim")
         ]
-        _claim_text_write(package, new, plan)
+        if _claim_text_write(package, new, plan) and fired:
+            plan.fired.append(claim_id)
     for claim_id in rederived:
         if claim_id in package.claims and claim_id not in edits:
             record = _read_claim_record(package, claim_id)

@@ -392,6 +392,80 @@ class ApplyTests(ApplyTestCase):
                 record,
             )
 
+    def test_an_edit_field_of_the_wrong_shape_fails_and_writes_nothing(self) -> None:
+        cases: list[tuple[str, object]] = [
+            ("add_depends_on", "c-e4"),
+            ("remove_depends_on", "c-e1"),
+            ("add_defeaters", {"kind": "counter", "text": "One object."}),
+            ("change_defeaters", {"match": "not built", "status": "accepted"}),
+        ]
+        before = package_bytes(self.package)
+        for field, value in cases:
+            with self.subTest(field=field):
+                decisions = self.decisions()
+                decisions["edits"] = {"c-i1": {field: value}}
+                code, output = self.apply(decisions)
+                self.assertEqual(code, 1)
+                self.assertIn(f"edit c-i1: {field} must be a list", output)
+                self.assertEqual(package_bytes(self.package), before)
+
+    def test_a_name_with_a_folder_part_is_refused(self) -> None:
+        before = package_bytes(self.package)
+        decisions = self.decisions()
+        decisions["sources"] = ["../escaped.txt"]
+        code, output = self.apply(decisions)
+        self.assertEqual(code, 1)
+        self.assertIn("source ../escaped.txt: a source is one file name", output)
+        decisions = self.decisions()
+        decisions["new_claims"] = [{**NEW_INFERENCE, "id": "c-../../escaped"}]
+        code, output = self.apply(decisions)
+        self.assertEqual(code, 1)
+        self.assertIn("c-../../escaped: a claim id is one file name", output)
+        self.assertEqual(package_bytes(self.package), before)
+        self.assertFalse((self.parent / "escaped.toml").exists())
+
+    def test_a_defeater_match_is_whole_words(self) -> None:
+        decisions = self.decisions()
+        decisions["edits"] = {
+            "c-i1": {"change_defeaters": [{"match": "buil", "status": "accepted"}]}
+        }
+        code, output = self.apply(decisions)
+        self.assertEqual(code, 1)
+        self.assertIn("names 0 defeaters, not 1", output)
+
+    def test_a_trigger_fire_is_reported_only_when_it_is_written(self) -> None:
+        fired_at_birth = {
+            "id": "c-a2",
+            "kind": "assumption",
+            "statement": "Power stays scarce through 2027.",
+            "signpost": "Interconnection queue, GW",
+            "signpost_source": "https://example.com/queue",
+            "trigger": {"op": "<", "value": 100.0},
+            "trigger_action": ACTION_AVOID_REFINANCING,
+            "next_reading": "2027-03-31",
+            "reading": {"value": 90.0, "claim": "c-e4"},
+            "defeaters": [{"kind": "counter", "text": "Gas turbines add supply."}],
+        }
+        decisions = self.decisions()
+        decisions["new_claims"] = [NEW_INFERENCE, fired_at_birth]
+        code, output = self.apply(decisions)
+        self.assertEqual(code, 0, output)
+        self.assertIn("trigger fired: c-a2", output)
+        code, output = self.apply(decisions)
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("trigger fired", output)
+
+    def test_a_fired_assumption_cannot_be_set_to_hold(self) -> None:
+        decisions = self.decisions()
+        decisions["edits"] = {"c-a1": {"reading": {"value": 2.5, "claim": "c-e4"}}}
+        self.assertEqual(self.apply(decisions)[0], 0)
+        before = package_bytes(self.package)
+        decisions["edits"] = {"c-a1": {"status": "holds"}}
+        code, output = self.apply(decisions)
+        self.assertEqual(code, 1)
+        self.assertIn("edit c-a1: a fired assumption stays broken", output)
+        self.assertEqual(package_bytes(self.package), before)
+
     def test_an_id_from_an_earlier_pass_is_not_overwritten(self) -> None:
         decisions = self.decisions()
         decisions["new_claims"] = [{**NEW_INFERENCE, "id": "c-i1"}]  # from pass 1

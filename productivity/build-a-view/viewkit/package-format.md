@@ -385,7 +385,7 @@ Each tool prints `--help`. None of them writes outside the package it names.
   [forecaster brief](forecaster-brief.md): the question, its rule, the base
   rate, and every claim the forecast reaches. It warns on stderr when a
   claim's text states a probability of the view.
-- `view_score.py pool <runs.jsonl> --package <package> --forecast <id>`
-  combines panel runs and prints the `forecast-log.jsonl` line.
+- `view_score.py pool <runs.jsonl> --package <package> --forecast <id>
+  --reason TEXT` combines panel runs and prints the `forecast-log.jsonl` line.
 - `view_graph.py close <package> --baseline DIR` prints the pass line's
   `new_sources`, `changed_claims`, `fired_triggers` and `interrupt`.
