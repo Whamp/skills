@@ -12,11 +12,17 @@ CLI:
     python3 view_graph.py assumptions <package>
     python3 view_graph.py interrupt <package>
     python3 view_graph.py unused <package>
+    python3 view_graph.py brief <package> <forecast-id> [--today DATE]
+    python3 view_graph.py digest <package>
+    python3 view_graph.py close <package> --baseline <dir>
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime
+import json
+import re
 import sys
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
@@ -60,8 +66,10 @@ class StaleItem:
 
 @dataclass(frozen=True)
 class InterruptDecision:
-    """Whether the last pass must interrupt the owner, and why."""
+    """Whether one pass must interrupt the owner, and why."""
 
+    pass_number: int
+    pending: bool  # True when the pass has no passes.jsonl line yet
     expected: bool
     reasons: tuple[str, ...]
 
@@ -192,6 +200,19 @@ def find_stale_items(package: ViewPackage) -> list[StaleItem]:
     return stale
 
 
+def is_claim_changed(claim: Claim, before: Claim | None) -> bool:
+    """True when a claim is new, or its statement, status or defeaters changed.
+
+    'before' is the same claim in the baseline (the package before the pass).
+    This is what makes a claim count as changed in a pass: its changed_pass
+    must then be the pass, and the pass line lists it in changed_claims.
+    """
+    return before is None or (
+        (before.statement, before.status, before.defeaters)
+        != (claim.statement, claim.status, claim.defeaters)
+    )
+
+
 def describe_stale_item(item: StaleItem) -> str:
     """Return one line saying why an item is stale and how to refresh it."""
     if item.kind == "claim":
@@ -262,24 +283,47 @@ def scenario_probabilities_at_end_of_pass(
     return entries[-1].p
 
 
-def compute_interrupt(package: ViewPackage) -> InterruptDecision | None:
-    """Decide whether the last pass must interrupt the owner; None without passes.
+def is_pass_pending(package: ViewPackage) -> bool:
+    """True when view.toml's pass is later than the last line of passes.jsonl."""
+    if package.view is None:
+        return False
+    logged = package.passes[-1].pass_number if package.passes else 0
+    return package.view.pass_number > logged
 
-    True when it is pass 1; or [interrupt].triggers is true and fired_triggers
-    is not empty; or some scenario moved by at least probability_move since the
-    end of the last earlier pass whose interrupt was true; or the scenario
+
+def compute_interrupt(package: ViewPackage) -> InterruptDecision | None:
+    """Decide whether the pass being closed must interrupt the owner.
+
+    That pass is the pending one when view.toml's pass is later than the last
+    line of passes.jsonl; its fired triggers then come from the claims'
+    fired_pass. Otherwise it is the last logged pass, with its fired_triggers.
+    None when view.toml is missing, or there is neither a logged nor a
+    pending pass.
+
+    True when it is pass 1; or [interrupt].triggers is true and triggers
+    fired; or some scenario moved by at least probability_move since the end
+    of the last earlier pass whose interrupt was true; or the scenario
     forecast was replaced since that pass.
     """
-    if not package.passes or package.view is None:
+    if package.view is None:
         return None
-    last = package.passes[-1]
+    pending = is_pass_pending(package)
+    if pending:
+        pass_number = package.view.pass_number
+        fired = tuple(sorted(find_fired_triggers(package, pass_number)))
+        earlier = [p for p in package.passes if p.interrupt]
+    elif package.passes:
+        last = package.passes[-1]
+        pass_number, fired = last.pass_number, last.fired_triggers
+        earlier = [p for p in package.passes[:-1] if p.interrupt]
+    else:
+        return None
     reasons: list[str] = []
-    if last.pass_number == 1:
+    if pass_number == 1:
         reasons.append("it is pass 1")
-    if package.view.triggers and last.fired_triggers:
-        reasons.append(f"triggers fired: {', '.join(last.fired_triggers)}")
-    earlier = [p for p in package.passes[:-1] if p.interrupt]
-    current = scenario_probabilities_at_end_of_pass(package, last.pass_number)
+    if package.view.triggers and fired:
+        reasons.append(f"triggers fired: {', '.join(fired)}")
+    current = scenario_probabilities_at_end_of_pass(package, pass_number)
     if earlier and current is not None:
         reference_pass = earlier[-1].pass_number
         reference = scenario_probabilities_at_end_of_pass(package, reference_pass)
@@ -296,19 +340,12 @@ def compute_interrupt(package: ViewPackage) -> InterruptDecision | None:
                     f"scenario {scenario} moved from {before:g} at the end of "
                     f"pass {reference_pass} to {probability:g}"
                 )
-    return InterruptDecision(bool(reasons), tuple(reasons))
+    return InterruptDecision(pass_number, pending, bool(reasons), tuple(reasons))
 
 
 def describe_assumption(package: ViewPackage, claim: Claim) -> str:
     """Return one line: assumption id, vulnerable mark, trigger and reading."""
-    trigger = "none"
-    if claim.trigger is not None:
-        trigger = claim.trigger.op
-        if claim.trigger.value is not None:
-            trigger += f" {claim.trigger.value:g}"
-    reading = "none"
-    if claim.reading is not None:
-        reading = f"{claim.reading.value} (from {claim.reading.claim})"
+    trigger, reading = _describe_trigger(claim), _describe_reading(claim)
     vulnerable = "yes" if is_assumption_vulnerable(claim) else "no"
     load_bearing = "yes" if is_assumption_load_bearing(package, claim.id) else "no"
     met = "yes" if reading_meets_trigger(claim) else "no"
@@ -345,10 +382,302 @@ def find_unused_evidence(package: ViewPackage) -> list[str]:
     )
 
 
+# ---------------------------------------------------------------------------
+# Forecaster briefs and reader digests: claim text without probabilities.
+# ---------------------------------------------------------------------------
+
+_CLAIM_KIND_ORDER = ("conclusion", "assumption", "inference", "evidence")
+# A decimal probability such as 0.58 or .58; not 3.58, not 0.58.1.
+_DECIMAL_PROBABILITY = re.compile(r"(?<![\w.])0?\.\d+(?!\w|\.\d)")
+_FORECAST_WORDS = re.compile(r"\b(?:panel|forecast\w*)\b", re.IGNORECASE)
+_SENTENCE_END = re.compile(r"(?<=[.!?;])\s+")
+
+
+@dataclass(frozen=True)
+class ForecastLeak:
+    """A sentence in claim text that may state the view's own forecast."""
+
+    claim_id: str
+    field: str  # "statement", or "defeater[N]" for a defeater's text or answer
+    sentence: str
+
+
+@dataclass(frozen=True)
+class ClaimText:
+    """Text built from claims for a forecaster or a reader, with its warnings."""
+
+    text: str
+    claim_ids: tuple[str, ...]
+    leaks: tuple[ForecastLeak, ...]
+
+
+def find_forecast_leaks(claims: Iterable[Claim]) -> list[ForecastLeak]:
+    """Find sentences that look like the view's own forecast probability.
+
+    A claim or defeater never states the view's forecast probability or what
+    the panel said (claims-and-defeaters.md). This flags each sentence of a
+    non-evidence statement, or of any defeater's text or answer, that holds a
+    decimal probability and the word "panel" or "forecast". Evidence
+    statements are left out: a source may publish its own forecast.
+    """
+    leaks: list[ForecastLeak] = []
+    for claim in claims:
+        texts = [] if claim.kind == "evidence" else [("statement", claim.statement)]
+        texts += [
+            (f"defeater[{index}]", f"{defeater.text} {defeater.answer}")
+            for index, defeater in enumerate(claim.defeaters)
+        ]
+        for field, text in texts:
+            leaks += [
+                ForecastLeak(claim.id, field, sentence)
+                for sentence in _SENTENCE_END.split(text)
+                if _DECIMAL_PROBABILITY.search(sentence)
+                and _FORECAST_WORDS.search(sentence)
+            ]
+    return leaks
+
+
+def describe_forecast_leak(leak: ForecastLeak) -> str:
+    """Return one warning line naming the claim to rewrite."""
+    return (
+        f"warning: {leak.claim_id} {leak.field} may state the view's own forecast "
+        f"or the panel's answer: {leak.sentence!r}; rewrite the claim without it."
+    )
+
+
+def _sorted_by_kind(claims: Iterable[Claim]) -> list[Claim]:
+    def rank(claim: Claim) -> tuple[int, str]:
+        kind = claim.kind
+        position = _CLAIM_KIND_ORDER.index(kind) if kind in _CLAIM_KIND_ORDER else 4
+        return position, claim.id
+
+    return sorted(claims, key=rank)
+
+
+def _describe_trigger(claim: Claim) -> str:
+    trigger = claim.trigger
+    if trigger is None:
+        return "none"
+    return trigger.op if trigger.value is None else f"{trigger.op} {trigger.value:g}"
+
+
+def _describe_reading(claim: Claim) -> str:
+    reading = claim.reading
+    if reading is None:
+        return "none"
+    return f"{reading.value} (from {reading.claim})"
+
+
+def _format_brief_claim(claim: Claim) -> list[str]:
+    if claim.kind == "evidence" and claim.source and claim.clocks:
+        stake = "yes" if claim.interested else "no"
+        lines = [
+            (
+                f"### {claim.id} (evidence; {claim.evidence_type}; source has a "
+                f"stake: {stake}; status {claim.status}; event {claim.clocks.event}; "
+                f"published {claim.clocks.published})"
+            ),
+            f"Statement: {claim.statement}",
+            f"Quote: {' '.join(claim.source.quote.split())}",
+            f"Source stake: {claim.source.stake}",
+        ]
+    else:
+        lines = [
+            f"### {claim.id} ({claim.kind}; status {claim.status})",
+            f"Statement: {claim.statement}",
+        ]
+        if claim.kind == "assumption":
+            lines.append(
+                f"Signpost: {claim.signpost}. Trigger: {_describe_trigger(claim)}. "
+                f"Latest reading: {_describe_reading(claim)}. Next reading due "
+                f"{claim.next_reading}."
+            )
+        if claim.depends_on:
+            lines.append(f"Rests on: {', '.join(claim.depends_on)}")
+    for defeater in claim.defeaters:
+        line = f"- Defeater ({defeater.kind}, {defeater.status}): {defeater.text}"
+        if defeater.answer:
+            line += f" Answer: {defeater.answer}"
+        lines.append(line)
+    return [*lines, ""]
+
+
+def _format_base_rate(package: ViewPackage, forecast_id: str) -> list[str]:
+    view = package.view
+    if view is None or view.base_rate.forecast != forecast_id:
+        return [
+            "# Base rate",
+            "",
+            (
+                "No base rate was counted for this question. State your own base "
+                "rate first, and how you got it."
+            ),
+            "",
+        ]
+    prior = ", ".join(f"{k} {v:g}" for k, v in view.base_rate.prior.items())
+    return [
+        "# Base rate",
+        "",
+        f"Reference class: {view.base_rate.reference_class}",
+        "",
+        view.base_rate.summary,
+        "",
+        f"Prior from the reference class: {prior}",
+        "",
+    ]
+
+
+def build_forecaster_brief(
+    package: ViewPackage, forecast_id: str, today: str
+) -> ClaimText:
+    """Build the material a panel forecaster gets for one forecast.
+
+    The question and its rule, the base rate (or the line asking the
+    forecaster for its own), and every claim the forecast reaches through
+    depends_on and answered_by, conclusions first, then assumptions,
+    inferences and evidence. It holds no probability from forecast-log.jsonl.
+    forecaster-brief.md is the instruction text that goes before it.
+    """
+    forecast = package.forecasts[forecast_id]
+    direct = [c for c in forecast.depends_on if c in package.claims]
+    reached = set(direct) | reachable_claim_ids(package.claims, direct, graph_edges)
+    claims = _sorted_by_kind(package.claims[c] for c in reached)
+    lines = [f"Today is {today}.", "", "# Question", "", forecast.question, ""]
+    if forecast.kind == "categorical":
+        lines += [f"Outcomes: {', '.join(forecast.outcomes)}", ""]
+    lines += [
+        f"Resolution rule: {forecast.resolution_rule}",
+        "",
+        (
+            f"Resolution date: {forecast.resolution_date}. Resolution source: "
+            f"{forecast.resolution_source}."
+        ),
+        "",
+        *_format_base_rate(package, forecast_id),
+        f"# Checked claims ({len(claims)})",
+        "",
+        (
+            "Conclusions come first, then assumptions, inferences and evidence. An "
+            "inference is the view's own reasoning or arithmetic from the claims it "
+            "rests on."
+        ),
+        "",
+    ]
+    for claim in claims:
+        lines += _format_brief_claim(claim)
+    return ClaimText(
+        "\n".join(lines),
+        tuple(c.id for c in claims),
+        tuple(find_forecast_leaks(claims)),
+    )
+
+
+def _format_digest_claim(claim: Claim) -> list[str]:
+    lines = [f"- {claim.id}: {claim.statement}"]
+    if claim.kind == "assumption":
+        lines.append(
+            f"  Signpost: {claim.signpost}; trigger: {_describe_trigger(claim)}; "
+            f"latest reading: {_describe_reading(claim)}; next reading due "
+            f"{claim.next_reading}."
+        )
+    if claim.kind != "evidence":
+        lines += [
+            f"  Open defeater ({d.kind}): {d.text}"
+            for d in claim.defeaters
+            if d.status == "open"
+        ]
+    return lines
+
+
+def build_reader_digest(package: ViewPackage) -> ClaimText:
+    """Build the claim list a source reader matches sources against.
+
+    Every claim's id and statement under a heading for its kind, each
+    assumption's signpost, trigger and latest reading, and the open defeaters
+    of the non-evidence claims, which a new source may answer. It holds no
+    probability from forecast-log.jsonl.
+    """
+    claims = _sorted_by_kind(package.claims.values())
+    view = package.view
+    counts = ", ".join(
+        f"{sum(1 for c in claims if c.kind == kind)} {kind}"
+        for kind in _CLAIM_KIND_ORDER
+    )
+    lines = [
+        f"# Claims of the view {view.id if view else package.root.name}",
+        "",
+        f"Question: {view.question if view else ''}",
+        "",
+        f"{len(claims)} claims: {counts}.",
+    ]
+    for kind in _CLAIM_KIND_ORDER:
+        lines += ["", f"## {kind.capitalize()} claims", ""]
+        for claim in claims:
+            if claim.kind == kind:
+                lines += _format_digest_claim(claim)
+    return ClaimText(
+        "\n".join(lines) + "\n",
+        tuple(c.id for c in claims),
+        tuple(find_forecast_leaks(claims)),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Closing a pass: the computed fields of its passes.jsonl line.
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class PassClose:
+    """The fields of a pending pass's line that the package itself decides."""
+
+    pass_number: int
+    new_sources: tuple[str, ...]
+    changed_claims: tuple[str, ...]
+    fired_triggers: tuple[str, ...]
+    interrupt: InterruptDecision
+
+
+def _cited_source_ids(package: ViewPackage) -> set[str]:
+    cited = {c.source.id for c in package.claims.values() if c.source is not None}
+    return cited | {entry.id for entry in package.sources or []}
+
+
+def compute_pass_close(package: ViewPackage, baseline: ViewPackage) -> PassClose | None:
+    """Compute pass, new_sources, changed_claims, fired_triggers and interrupt.
+
+    'baseline' is the package before the pass. None when no pass is pending
+    (view.toml's pass already has its passes.jsonl line). new_sources holds
+    the sources that a claim cites or sources/index.toml lists now but not in
+    the baseline; a corpus source that bears on no claim leaves no trace, so
+    the lead adds it by hand.
+    """
+    interrupt = compute_interrupt(package)
+    if interrupt is None or not interrupt.pending:
+        return None
+    changed = [
+        claim.id
+        for claim in package.claims.values()
+        if is_claim_changed(claim, baseline.claims.get(claim.id))
+    ]
+    return PassClose(
+        pass_number=interrupt.pass_number,
+        new_sources=tuple(
+            sorted(_cited_source_ids(package) - _cited_source_ids(baseline))
+        ),
+        changed_claims=tuple(sorted(changed)),
+        fired_triggers=tuple(
+            sorted(find_fired_triggers(package, interrupt.pass_number))
+        ),
+        interrupt=interrupt,
+    )
+
+
 def _build_argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Show dependents, stale items, assumptions and the interrupt "
-        "decision of a view package."
+        "decision of a view package; build forecaster briefs and reader digests; "
+        "compute the closing fields of a pass."
     )
     commands = parser.add_subparsers(dest="command", required=True)
     dependents_parser = commands.add_parser(
@@ -359,49 +688,139 @@ def _build_argument_parser() -> argparse.ArgumentParser:
     for name, help_text in (
         ("stale", "list stale claims and forecasts; exit 1 when any"),
         ("assumptions", "list assumptions with vulnerable mark, trigger, reading"),
-        ("interrupt", "print whether the last pass must interrupt the owner"),
+        ("interrupt", "print whether the pending or last pass must interrupt"),
         ("unused", "list evidence claims that no conclusion or forecast rests on"),
+        ("digest", "print every claim for source readers, with no probabilities"),
     ):
         commands.add_parser(name, help=help_text).add_argument("package", type=Path)
+    brief_parser = commands.add_parser(
+        "brief", help="print the forecaster brief material for one forecast"
+    )
+    brief_parser.add_argument("package", type=Path)
+    brief_parser.add_argument("forecast_id")
+    brief_parser.add_argument(
+        "--today",
+        type=datetime.date.fromisoformat,
+        default=datetime.datetime.now(datetime.UTC).date(),
+        help="the date the forecaster treats as today (default: today in UTC)",
+    )
+    close_parser = commands.add_parser(
+        "close", help="print the computed fields of the pending pass line as JSON"
+    )
+    close_parser.add_argument("package", type=Path)
+    close_parser.add_argument(
+        "--baseline",
+        type=Path,
+        required=True,
+        help="a copy of the package from before the pass",
+    )
     return parser
+
+
+def _print_claim_text(claim_text: ClaimText, label: str) -> None:
+    """Print the text on stdout; warnings and its size on stderr."""
+    print(claim_text.text)
+    for leak in claim_text.leaks:
+        print(describe_forecast_leak(leak), file=sys.stderr)
+    size = len(claim_text.text.encode("utf-8"))
+    print(
+        f"{label}: {len(claim_text.claim_ids)} claims, {size} bytes, "
+        f"{len(claim_text.leaks)} warnings",
+        file=sys.stderr,
+    )
+
+
+def _run_dependents(package: ViewPackage, claim_id: str) -> int:
+    if claim_id not in package.claims:
+        print(f"Unknown claim id: {claim_id}", file=sys.stderr)
+        return 2
+    dependents = find_claim_dependents(package, claim_id)
+    for dependent_id in dependents.claim_ids:
+        print(f"claim {dependent_id}")
+    for forecast_id in dependents.forecast_ids:
+        print(f"forecast {forecast_id}")
+    return 0
+
+
+def _run_interrupt(package: ViewPackage) -> int:
+    decision = compute_interrupt(package)
+    if decision is None:
+        print("Cannot decide: view.toml is missing, or there is no pass.")
+        return 2
+    state = "pending, not yet in passes.jsonl" if decision.pending else "logged"
+    print(f"interrupt: {str(decision.expected).lower()}")
+    print(f"  for pass {decision.pass_number} ({state})")
+    for reason in decision.reasons:
+        print(f"  because {reason}")
+    return 0
+
+
+def _run_brief(package: ViewPackage, forecast_id: str, today: datetime.date) -> int:
+    if forecast_id not in package.forecasts:
+        print(f"Unknown forecast id: {forecast_id}", file=sys.stderr)
+        return 2
+    brief = build_forecaster_brief(package, forecast_id, today.isoformat())
+    _print_claim_text(brief, f"brief {forecast_id}")
+    return 0
+
+
+def _run_close(package: ViewPackage, baseline_dir: Path) -> int:
+    close = compute_pass_close(package, load_view_package(baseline_dir))
+    if close is None:
+        print(
+            "No pending pass: view.toml's pass already has its passes.jsonl line, "
+            "or view.toml is missing. close computes the line of a pass that has "
+            "none yet.",
+            file=sys.stderr,
+        )
+        return 2
+    fields = {
+        "pass": close.pass_number,
+        "new_sources": list(close.new_sources),
+        "changed_claims": list(close.changed_claims),
+        "fired_triggers": list(close.fired_triggers),
+        "interrupt": close.interrupt.expected,
+    }
+    print(json.dumps(fields))
+    for reason in close.interrupt.reasons:
+        print(f"interrupt because {reason}", file=sys.stderr)
+    return 0
+
+
+def _run_stale(package: ViewPackage) -> int:
+    stale = find_stale_items(package)
+    for item in stale:
+        print(describe_stale_item(item))
+    return 1 if stale else 0
 
 
 def main(argv: list[str] | None = None) -> int:
     """Run the view_graph CLI; return the process exit code."""
     args = _build_argument_parser().parse_args(argv)
     package = load_view_package(args.package)
-    if args.command == "dependents":
-        if args.claim_id not in package.claims:
-            print(f"Unknown claim id: {args.claim_id}", file=sys.stderr)
-            return 2
-        dependents = find_claim_dependents(package, args.claim_id)
-        for claim_id in dependents.claim_ids:
-            print(f"claim {claim_id}")
-        for forecast_id in dependents.forecast_ids:
-            print(f"forecast {forecast_id}")
-        return 0
-    if args.command == "assumptions":
-        for claim in package.claims.values():
-            if claim.kind == "assumption":
-                print(describe_assumption(package, claim))
-        return 0
-    if args.command == "interrupt":
-        decision = compute_interrupt(package)
-        if decision is None:
-            print("Cannot decide: passes.jsonl or view.toml is missing or empty.")
-            return 2
-        print("interrupt: true" if decision.expected else "interrupt: false")
-        for reason in decision.reasons:
-            print(f"  because {reason}")
-        return 0
-    if args.command == "unused":
-        for claim_id in find_unused_evidence(package):
-            print(claim_id)
-        return 0
-    stale = find_stale_items(package)
-    for item in stale:
-        print(describe_stale_item(item))
-    return 1 if stale else 0
+    match args.command:
+        case "dependents":
+            return _run_dependents(package, args.claim_id)
+        case "assumptions":
+            for claim in package.claims.values():
+                if claim.kind == "assumption":
+                    print(describe_assumption(package, claim))
+            return 0
+        case "interrupt":
+            return _run_interrupt(package)
+        case "unused":
+            for claim_id in find_unused_evidence(package):
+                print(claim_id)
+            return 0
+        case "brief":
+            return _run_brief(package, args.forecast_id, args.today)
+        case "digest":
+            _print_claim_text(build_reader_digest(package), "digest")
+            return 0
+        case "close":
+            return _run_close(package, args.baseline)
+        case _:
+            return _run_stale(package)
 
 
 if __name__ == "__main__":

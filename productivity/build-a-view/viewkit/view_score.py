@@ -1,7 +1,17 @@
-"""Score resolved forecasts of one or more view packages with the Brier score.
+"""Score resolved forecasts with the Brier score, and pool panel runs.
 
 Usage:
     python3 view_score.py score <package>... [--json]
+    python3 view_score.py pool <runs.jsonl> [--package DIR --forecast ID
+                                              [--date DATE] --reason TEXT]
+
+pool combines one panel's runs the way the checker recomputes a panel entry
+(view_lint_forecasts.py): binary runs by the mean in log-odds, categorical
+runs by the normalized geometric mean. Each line of runs.jsonl is one run: a
+number, an object of outcome -> probability, or an object holding that value
+under "p" (at the top or under "parsed"). Lines with "ok": false are skipped
+and counted. With --forecast it prints a complete forecast-log.jsonl panel
+line for the pass in view.toml, ready to append.
 
 Each resolved forecast is scored with the last forecast-log.jsonl entry dated
 strictly before its resolved_on. Binary: (p - outcome)^2 with yes = 1, no = 0.
@@ -13,6 +23,7 @@ binary forecasts. Open and void forecasts are listed as unscored.
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import math
 import sys
@@ -20,9 +31,23 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
-from view_package import Forecast, ForecastLogEntry, ViewPackage, load_view_package
+from view_lint_forecasts import (
+    PANEL_MIN_RUNS,
+    check_panel_entry,
+    pool_binary_runs,
+    pool_categorical_runs,
+)
+from view_package import (
+    FORECAST_LOG_FILE,
+    Forecast,
+    ForecastLogEntry,
+    ViewPackage,
+    load_view_package,
+    read_log_probability,
+)
 
 CALIBRATION_BIN_COUNT = 10
+POOLED_DECIMALS = 3  # a pooled p is rounded to this many decimals
 
 
 @dataclass(frozen=True)
@@ -151,6 +176,121 @@ def build_calibration_table(scores: Sequence[ForecastScore]) -> list[Calibration
     return table
 
 
+class PanelRunsError(ValueError):
+    """A runs.jsonl line cannot be read as one panel run."""
+
+
+@dataclass(frozen=True)
+class PanelRuns:
+    """The usable runs of one panel, in file order, and how many were skipped."""
+
+    runs: tuple[float | dict[str, float], ...]
+    skipped: int  # lines with "ok": false
+
+
+def _run_value(record: object) -> object:
+    """Return the probability a runs.jsonl record holds, before type checks."""
+    if not isinstance(record, dict):
+        return record
+    parsed = record.get("parsed")
+    if "p" not in record and isinstance(parsed, dict) and "p" in parsed:
+        return parsed["p"]
+    return record.get("p", record)
+
+
+def read_panel_runs(text: str) -> PanelRuns:
+    """Read runs.jsonl text; raise PanelRunsError naming the first bad line."""
+    runs: list[float | dict[str, float]] = []
+    skipped = 0
+    for number, line in enumerate(text.splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError as error:
+            raise PanelRunsError(f"line {number} is not JSON ({error})") from error
+        if isinstance(record, dict) and record.get("ok") is False:
+            skipped += 1
+            continue
+        run = read_log_probability(_run_value(record))
+        if run is None:
+            raise PanelRunsError(
+                f"line {number} holds no probability: give a number, an object of "
+                'outcome -> probability, or put it under "p"'
+            )
+        runs.append(run)
+    return PanelRuns(tuple(runs), skipped)
+
+
+def pool_panel_runs(
+    runs: Sequence[float | dict[str, float]],
+) -> float | dict[str, float]:
+    """Pool runs the way the checker recomputes a panel entry, rounded.
+
+    Raise PanelRunsError when there are no runs, or the runs mix numbers and
+    tables, or the tables name different outcomes.
+    """
+    if not runs:
+        raise PanelRunsError("no usable runs")
+    numbers = [r for r in runs if isinstance(r, float)]
+    tables = [r for r in runs if isinstance(r, dict)]
+    if numbers and tables:
+        raise PanelRunsError("runs mix single numbers and outcome tables")
+    if numbers:
+        return round(pool_binary_runs(numbers), POOLED_DECIMALS)
+    outcomes = list(tables[0])
+    if any(set(table) != set(outcomes) for table in tables):
+        raise PanelRunsError("runs name different outcomes")
+    pooled = pool_categorical_runs(tables, outcomes)
+    return {o: round(p, POOLED_DECIMALS) for o, p in pooled.items()}
+
+
+def build_panel_log_line(
+    package: ViewPackage,
+    forecast_id: str,
+    runs: Sequence[float | dict[str, float]],
+    date: str,
+    reason: str,
+) -> dict[str, object]:
+    """Build one forecast-log.jsonl panel line; raise PanelRunsError if invalid.
+
+    The line carries view.toml's pass. It must pass the checker's own panel
+    rule (check_panel_entry): enough runs, each valid for the forecast, and p
+    equal to their pool.
+    """
+    forecast = package.forecasts.get(forecast_id)
+    if forecast is None or package.view is None:
+        raise PanelRunsError(f"forecast {forecast_id!r} is not in the package")
+    if not reason.strip():
+        raise PanelRunsError("--reason is empty; say what the panel saw")
+    pooled = pool_panel_runs(runs)
+    if isinstance(pooled, dict) and set(pooled) == set(forecast.outcomes):
+        pooled = {outcome: pooled[outcome] for outcome in forecast.outcomes}
+    line: dict[str, object] = {
+        "forecast": forecast_id,
+        "date": date,
+        "pass": package.view.pass_number,
+        "basis": "panel",
+        "runs": list(runs),
+        "p": pooled,
+        "reason": reason,
+    }
+    entry = ForecastLogEntry(
+        file=FORECAST_LOG_FILE,
+        forecast=forecast_id,
+        date=date,
+        pass_number=package.view.pass_number,
+        basis="panel",
+        p=pooled,
+        runs=tuple(runs),
+        reason=reason,
+    )
+    problems = check_panel_entry(entry, forecast)
+    if problems:
+        raise PanelRunsError("; ".join(f.message for f in problems))
+    return line
+
+
 def _format_optional(value: float | None) -> str:
     return "-" if value is None else f"{value:.4f}"
 
@@ -184,22 +324,13 @@ def _print_text_report(
         )
 
 
-def main(argv: list[str] | None = None) -> int:
-    """Run the view_score CLI; return the process exit code."""
-    parser = argparse.ArgumentParser(description="Brier-score resolved forecasts.")
-    commands = parser.add_subparsers(dest="command", required=True)
-    score_parser = commands.add_parser("score", help="score one or more packages")
-    score_parser.add_argument("packages", type=Path, nargs="+")
-    score_parser.add_argument("--json", action="store_true", help="print JSON")
-    args = parser.parse_args(argv)
-
+def _run_score(packages: Sequence[Path], as_json: bool) -> int:
     per_package = [
-        (path.name, score_view_package(load_view_package(path)))
-        for path in args.packages
+        (path.name, score_view_package(load_view_package(path))) for path in packages
     ]
     overall = [s for _, scores in per_package for s in scores]
     table = build_calibration_table(overall)
-    if not args.json:
+    if not as_json:
         _print_text_report(per_package, overall, table)
         return 0
     payload = {
@@ -220,6 +351,66 @@ def main(argv: list[str] | None = None) -> int:
     }
     print(json.dumps(payload, indent=2))
     return 0
+
+
+def _run_pool(args: argparse.Namespace) -> int:
+    try:
+        panel = read_panel_runs(args.runs.read_text(encoding="utf-8"))
+        if args.forecast is None:
+            pooled = pool_panel_runs(panel.runs)
+            print(json.dumps({"p": pooled, "runs": len(panel.runs)}))
+        else:
+            if args.package is None:
+                raise PanelRunsError("--forecast needs --package")
+            line = build_panel_log_line(
+                load_view_package(args.package),
+                args.forecast,
+                panel.runs,
+                args.date.isoformat(),
+                args.reason or "",
+            )
+            print(json.dumps(line))
+    except (OSError, UnicodeDecodeError, PanelRunsError) as error:
+        print(f"Cannot pool {args.runs}: {error}", file=sys.stderr)
+        return 1
+    print(
+        f"pooled {len(panel.runs)} runs; skipped {panel.skipped} lines with "
+        f'"ok": false; a panel entry needs at least {PANEL_MIN_RUNS} runs',
+        file=sys.stderr,
+    )
+    return 0
+
+
+def _build_argument_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Brier-score resolved forecasts, or pool one panel's runs."
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    score_parser = commands.add_parser("score", help="score one or more packages")
+    score_parser.add_argument("packages", type=Path, nargs="+")
+    score_parser.add_argument("--json", action="store_true", help="print JSON")
+    pool_parser = commands.add_parser(
+        "pool", help="pool one panel's runs the way the checker does"
+    )
+    pool_parser.add_argument("runs", type=Path, help="runs.jsonl, one run per line")
+    pool_parser.add_argument("--package", type=Path, help="the view package")
+    pool_parser.add_argument("--forecast", help="print a log line for this forecast")
+    pool_parser.add_argument(
+        "--date",
+        type=datetime.date.fromisoformat,
+        default=datetime.datetime.now(datetime.UTC).date(),
+        help="the log line's date (default: today in UTC)",
+    )
+    pool_parser.add_argument("--reason", help="the log line's reason")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run the view_score CLI; return the process exit code."""
+    args = _build_argument_parser().parse_args(argv)
+    if args.command == "pool":
+        return _run_pool(args)
+    return _run_score(args.packages, args.json)
 
 
 if __name__ == "__main__":

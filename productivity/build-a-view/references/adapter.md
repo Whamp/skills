@@ -18,6 +18,11 @@ An adapter states:
   how to read them as of a past date.
 - **Panel**: the command that runs independent forecasters, if the project has
   one.
+- **Reader model**: the model that source readers run on by default. A pass
+  names it for each reader; a reader never just inherits the lead's model.
+- **Working folder**: where a pass keeps its working files (reader proposals,
+  the decisions file, briefs, panel runs). It is outside the package, so the
+  package holds only the view.
 - **Rules**: what a view may and may not say or do in this project (for
   example "a view is a judgment, never an instrument recommendation"), what
   must not be copied into the repository, and how changes are committed.

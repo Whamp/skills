@@ -6,17 +6,23 @@ import io
 import json
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any
 
 from view_package_fixture import (
+    BINARY_PANEL_P,
+    BINARY_PANEL_RUNS,
+    SCENARIO_PANEL_P,
+    SCENARIO_PANEL_RUNS,
     append_jsonl,
+    append_to_file,
     load_viewkit_module,
     replace_in_file,
     write_valid_view_package,
 )
 
+view_lint = load_viewkit_module("view_lint")
 view_score = load_viewkit_module("view_score")
 
 BINARY_OPEN = 'depends_on = ["c-e1"]\nstatus = "open"\noutcome = ""\nresolved_on = ""'
@@ -107,6 +113,101 @@ class ScoreTests(unittest.TestCase):
             "f-scenarios  categorical  unscored (open; not resolved)", output.getvalue()
         )
         self.assertIn("mean brier: 0.5127 (1 scored)", output.getvalue())
+
+
+def run_score_cli(*args: str) -> tuple[int, str, str]:
+    """Run view_score.main and return (exit code, stdout, stderr)."""
+    with (
+        redirect_stdout(io.StringIO()) as output,
+        redirect_stderr(io.StringIO()) as errors,
+    ):
+        code = view_score.main(list(args))
+    return code, output.getvalue(), errors.getvalue()
+
+
+class PoolTests(unittest.TestCase):
+    def setUp(self) -> None:
+        tempdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tempdir.cleanup)
+        self.parent = Path(tempdir.name)
+        self.package = write_valid_view_package(self.parent)
+
+    def write_runs(self, lines: list[object]) -> Path:
+        path = self.parent / "runs.jsonl"
+        path.write_text("".join(json.dumps(line) + "\n" for line in lines))
+        return path
+
+    def test_pooling_the_logged_binary_runs_reproduces_its_p(self) -> None:
+        # The fixture's logged binary entry: runs BINARY_PANEL_RUNS, p 0.716.
+        # Each run shape a panel command may write, plus one failed run.
+        shapes: list[object] = [
+            BINARY_PANEL_RUNS[0],
+            {"p": BINARY_PANEL_RUNS[1]},
+            {"ok": True, "parsed": {"p": BINARY_PANEL_RUNS[2], "moved_by": []}},
+            {"ok": False, "error": "timeout"},
+            *BINARY_PANEL_RUNS[3:],
+        ]
+        code, output, errors = run_score_cli("pool", str(self.write_runs(shapes)))
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output), {"p": BINARY_PANEL_P, "runs": 6})
+        self.assertIn('skipped 1 lines with "ok": false', errors)
+
+    def test_pooling_the_logged_scenario_runs_reproduces_its_p(self) -> None:
+        code, output, _ = run_score_cli(
+            "pool", str(self.write_runs(list(SCENARIO_PANEL_RUNS)))
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output)["p"], SCENARIO_PANEL_P)
+
+    def test_forecast_line_appends_cleanly_to_the_log(self) -> None:
+        runs = self.write_runs(list(BINARY_PANEL_RUNS))
+        code, output, _ = run_score_cli(
+            "pool",
+            str(runs),
+            "--package",
+            str(self.package),
+            "--forecast",
+            "f-binary",
+            "--date",
+            "2026-12-09",
+            "--reason",
+            "Re-run after a new reading.",
+        )
+        self.assertEqual(code, 0)
+        line = json.loads(output)
+        self.assertEqual(
+            (line["forecast"], line["pass"], line["basis"], line["p"]),
+            ("f-binary", 1, "panel", BINARY_PANEL_P),
+        )
+        append_to_file(self.package, "forecast-log.jsonl", output)
+        self.assertEqual(view_lint.lint_view_package_dir(self.package), [])
+
+    def test_forecast_line_needs_five_runs(self) -> None:
+        runs = self.write_runs(list(BINARY_PANEL_RUNS[:4]))
+        code, output, errors = run_score_cli(
+            "pool",
+            str(runs),
+            "--package",
+            str(self.package),
+            "--forecast",
+            "f-binary",
+            "--reason",
+            "Too few.",
+        )
+        self.assertEqual((code, output), (1, ""))
+        self.assertIn("at least 5 runs", errors)
+
+    def test_a_line_without_a_probability_fails(self) -> None:
+        runs = self.write_runs([0.5, {"ok": True, "parsed": {"answer": "yes"}}])
+        code, output, errors = run_score_cli("pool", str(runs))
+        self.assertEqual((code, output), (1, ""))
+        self.assertIn("line 2 holds no probability", errors)
+
+    def test_runs_with_different_outcomes_fail(self) -> None:
+        runs = self.write_runs([{"glut": 0.5, "split": 0.5}, {"glut": 0.5, "x": 0.5}])
+        code, _, errors = run_score_cli("pool", str(runs))
+        self.assertEqual(code, 1)
+        self.assertIn("runs name different outcomes", errors)
 
 
 if __name__ == "__main__":

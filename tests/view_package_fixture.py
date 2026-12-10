@@ -8,6 +8,8 @@ one local source snapshot (sources/fund-letter.txt). The other two sources sit
 in a corpus directory next to the package's parent, reached by corpus_root.
 
 Hand-computed values used by the tests:
+- A panel needs five runs, so each panel lists three runs twice (six runs);
+  repeating every run leaves both means unchanged.
 - Scenario panel runs (0.4, 0.4, 0.2), (0.1, 0.4, 0.5), (0.4, 0.4, 0.2):
   geometric means cbrt(0.016) = 0.2520, 0.4, cbrt(0.02) = 0.2714; normalized
   by 0.9234 they give glut 0.273, split 0.433, shortage 0.294.
@@ -236,9 +238,9 @@ SCENARIO_PANEL_RUNS = [
     {"glut": 0.4, "split": 0.4, "shortage": 0.2},
     {"glut": 0.1, "split": 0.4, "shortage": 0.5},
     {"glut": 0.4, "split": 0.4, "shortage": 0.2},
-]
+] * 2
 SCENARIO_PANEL_P = {"glut": 0.273, "split": 0.433, "shortage": 0.294}
-BINARY_PANEL_RUNS = [0.5, 0.8, 0.8]
+BINARY_PANEL_RUNS = [0.5, 0.8, 0.8] * 2
 BINARY_PANEL_P = 0.716
 
 FORECAST_LOG_ENTRIES: list[dict[str, object]] = [
@@ -257,7 +259,7 @@ FORECAST_LOG_ENTRIES: list[dict[str, object]] = [
         "basis": "panel",
         "runs": SCENARIO_PANEL_RUNS,
         "p": SCENARIO_PANEL_P,
-        "reason": "Three independent runs, pooled.",
+        "reason": "Six independent runs, pooled.",
     },
     {
         "forecast": "f-binary",
@@ -266,7 +268,7 @@ FORECAST_LOG_ENTRIES: list[dict[str, object]] = [
         "basis": "panel",
         "runs": BINARY_PANEL_RUNS,
         "p": BINARY_PANEL_P,
-        "reason": "Three independent runs, pooled in log-odds.",
+        "reason": "Six independent runs, pooled in log-odds.",
     },
 ]
 

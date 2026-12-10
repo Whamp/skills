@@ -82,7 +82,8 @@ questions.
 - Combine binary answers by the mean in log-odds, after clipping each to
   [0.01, 0.99]. Combine categorical answers by the normalized geometric mean,
   after flooring each probability at 0.01. Record every run in the log entry's
-  `runs`. The checker recomputes the combination.
+  `runs`. The checker recomputes the combination. `view_score.py pool` does
+  the combination and prints the log line.
 - Keep each forecaster's reasons. Where two runs differ by 0.05 or more on a
   scenario, the reasons name a candidate open question (see
   [assumptions-and-questions.md](assumptions-and-questions.md)).

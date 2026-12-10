@@ -11,7 +11,7 @@ Read this when a view has conclusions and you must find what they rest on, what 
 - **Trigger**: the signpost value at which the assumption counts as false.
 - **Reading**: the latest signpost value, taken from an evidence claim that quotes it.
 - **Scenario**: one outcome of the forecast that `[base_rate].forecast` names. **P** is its `p[scenario]` in the latest log entry of that forecast.
-- **Panel run**: one independent forecaster run. It gives a probability for each scenario and its reasons. A `panel` entry has at least three.
+- **Panel run**: one independent forecaster run. It gives a probability for each scenario and its reasons. A `panel` entry has at least five.
 - **Open question**: one future event that will resolve, and whose answer would move P.
 
 ## 1. Find the assumptions

@@ -16,6 +16,7 @@ from view_graph import (
     graph_edges,
     is_assumption_load_bearing,
     is_assumption_vulnerable,
+    is_claim_changed,
     reachable_claim_ids,
     reading_meets_trigger,
 )
@@ -25,6 +26,7 @@ from view_package import (
     LintFinding,
     ViewPackage,
     parse_clock_end,
+    parse_clock_start,
 )
 
 # A number as written in prose: digits, optional thousands commas, optional decimals.
@@ -52,10 +54,19 @@ def find_prose_numbers(text: str) -> set[str]:
     return {match.replace(",", "") for match in _STATEMENT_NUMBER.findall(text)}
 
 
-def resolve_claim_source_path(package: ViewPackage, path: str) -> Path | None:
-    """Return the file a claim's source.path names, or None when unresolvable."""
+def resolve_claim_source_path(
+    package: ViewPackage, path: str, staged_dir: Path | None = None
+) -> Path | None:
+    """Return the file a claim's source.path names, or None when unresolvable.
+
+    'staged_dir' holds source snapshots that are not yet copied into the
+    package's sources/; a sources/<file> path missing there is read from it.
+    """
     if path.startswith(f"{SOURCES_DIR}/"):
-        return package.root / path
+        in_package = package.root / path
+        if staged_dir is not None and not in_package.is_file():
+            return staged_dir / path.removeprefix(f"{SOURCES_DIR}/")
+        return in_package
     if package.view is None or package.view.corpus_root is None:
         return None
     return package.root / package.view.corpus_root / path
@@ -129,11 +140,13 @@ def check_claim_kind_fields(package: ViewPackage) -> list[LintFinding]:
     return findings
 
 
-def _check_quote(package: ViewPackage, claim: Claim) -> list[LintFinding]:
+def _check_quote(
+    package: ViewPackage, claim: Claim, staged_dir: Path | None
+) -> list[LintFinding]:
     source = claim.source
     if source is None:
         return []
-    path = resolve_claim_source_path(package, source.path)
+    path = resolve_claim_source_path(package, source.path, staged_dir)
     if path is None:
         return [
             LintFinding(
@@ -249,9 +262,10 @@ def _check_evidence_fields(claim: Claim) -> list[LintFinding]:
         )
     clocks = claim.clocks
     if clocks is not None and claim.evidence_type != "forecast":
-        event_end = parse_clock_end(clocks.event)
+        # A month or year that contains the publication date is not after it.
+        event_start = parse_clock_start(clocks.event)
         published_end = parse_clock_end(clocks.published)
-        if event_end and published_end and event_end > published_end:
+        if event_start and published_end and event_start > published_end:
             findings.append(
                 LintFinding(
                     "clocks-event-after-published",
@@ -263,13 +277,19 @@ def _check_evidence_fields(claim: Claim) -> list[LintFinding]:
     return findings
 
 
-def check_evidence_claims(package: ViewPackage) -> list[LintFinding]:
-    """Quote found once, numbers quoted, stake, clocks and source index use."""
+def check_evidence_claims(
+    package: ViewPackage, staged_dir: Path | None = None
+) -> list[LintFinding]:
+    """Quote found once, numbers quoted, stake, clocks and source index use.
+
+    'staged_dir' is for checking proposed claims (view_apply.py check): their
+    sources/ files may still sit in a staging directory.
+    """
     findings: list[LintFinding] = []
     for claim in package.claims.values():
         if claim.kind != "evidence":
             continue
-        findings += _check_quote(package, claim)
+        findings += _check_quote(package, claim, staged_dir)
         findings += _check_source_index_reference(package, claim)
         findings += _check_evidence_fields(claim)
     return findings
@@ -584,10 +604,7 @@ def check_changes_against_baseline(
     findings: list[LintFinding] = []
     for claim in package.claims.values():
         before = baseline.claims.get(claim.id)
-        changed = before is None or (
-            (before.statement, before.status, before.defeaters)
-            != (claim.statement, claim.status, claim.defeaters)
-        )
+        changed = is_claim_changed(claim, before)
         if before is not None and before.fired_pass not in (0, claim.fired_pass):
             findings.append(
                 LintFinding(

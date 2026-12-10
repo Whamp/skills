@@ -65,9 +65,12 @@ and the first line of `forecast-log.jsonl` is the prior with
 - List the pile: every source the owner gave, plus what the adapter's evidence
   search finds on each side of the question. Search for the side that the
   pile under-represents.
-- Give each source to one reader (a subagent where the harness has them). The
-  reader reads the whole source, charts and footnotes included, and returns
-  evidence claims ([claims and defeaters](viewkit/claims-and-defeaters.md)).
+- Give each source to one reader (a subagent where the harness has them), on
+  the reader model the adapter names. The reader reads the whole source,
+  charts and footnotes included, and writes proposed evidence claims to a
+  file in the adapter's working folder ([the reader brief](viewkit/reader-brief.md),
+  [claims and defeaters](viewkit/claims-and-defeaters.md)). Check them with
+  `view_apply.py check`, decide each, and write them with `view_apply.py apply`.
 - Snapshot each source that no corpus holds into `sources/`, with its
   publication date and retrieval date.
 - Add a `[[gap]]` for every source that is paid, blocked or unread. Leave
@@ -103,7 +106,9 @@ checker reports no claim or graph error.
   cannot be shortened.
 - Run the panel on the scenario forecast and on each binary forecast
   ([panel rules](viewkit/forecasting.md), [the brief](viewkit/forecaster-brief.md)).
-  Log each combined answer with its runs.
+  `view_graph.py brief <package> <forecast-id>` prints each forecaster's
+  material. Log each combined answer with its runs: `view_score.py pool`
+  prints the line.
 
 **Complete when** every forecast has a log entry whose runs the checker
 accepts.

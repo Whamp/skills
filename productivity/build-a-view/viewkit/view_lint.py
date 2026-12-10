@@ -6,7 +6,8 @@ Usage:
 Exit code 0 only when the package has zero errors. Every error has a stable
 rule id (listed in LINT_RULES below), a package-relative file and a one-line
 message that says what to fix. With --baseline, the checker also compares
-claims against a copy of the package from before the pass.
+claims and the two append-only logs against a copy of the package from
+before the pass.
 
 To add a rule: register its id and requirement in LINT_RULES, emit it from a
 check_* function in the view_lint_*.py module for its file, and add that
@@ -34,6 +35,7 @@ from view_lint_claims import (
     check_staleness,
 )
 from view_lint_files import (
+    check_history_against_baseline,
     check_pass_numbers,
     check_passes,
     check_source_snapshots,
@@ -103,6 +105,7 @@ LINT_RULES: dict[str, str] = {
     "claim-stale": "derived_pass >= changed_pass of every dependency.",
     "forecast-stale": "Latest log pass >= changed_pass of every dependency.",
     "claim-change-unrecorded": "With --baseline: a changed claim records the pass.",
+    "history-rewritten": "With --baseline: both .jsonl logs keep the baseline lines.",
     "pass-in-future": "No recorded pass is later than view.toml pass.",
     # forecasts.toml and forecast-log.jsonl (view_lint_forecasts.py).
     "forecast-resolution-empty": "Resolution rule, date and source are not empty.",
@@ -121,7 +124,7 @@ LINT_RULES: dict[str, str] = {
     "scenario-sum": "A categorical p sums to 1 (tolerance 0.005).",
     "log-reason-empty": "Every log entry has a non-empty reason.",
     "log-out-of-order": "Log dates and passes never go down.",
-    "panel-runs-too-few": "A panel entry lists at least three runs.",
+    "panel-runs-too-few": "A panel entry lists at least five runs.",
     "panel-mean-mismatch": "A panel p equals the pooled runs (tolerance 0.01).",
     # questions.toml (view_lint_forecasts.py).
     "question-scenario-unknown": "scenario is one of the scenario outcomes.",
@@ -183,13 +186,15 @@ def check_view_package(
     """Run every lint rule on a loaded package; return all errors found.
 
     'baseline' is the package as it was before the current pass; when given,
-    changed claims must record the current pass.
+    changed claims must record the current pass, and forecast-log.jsonl and
+    passes.jsonl must start with the baseline's lines.
     """
     findings = list(package.load_findings)
     for check in LINT_CHECKS:
         findings += check(package)
     if baseline is not None:
         findings += check_changes_against_baseline(package, baseline)
+        findings += check_history_against_baseline(package, baseline)
     unregistered = {f.rule for f in findings} - LINT_RULES.keys()
     if unregistered:
         raise UnregisteredLintRuleError(

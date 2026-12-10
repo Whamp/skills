@@ -127,6 +127,8 @@ Rules:
 - **[lint]** `stake` is not empty. Write "none known" when there is none.
 - **[lint]** When `interested = true`, the claim has a defeater with `kind = "stake"`.
 - **[lint]** When `clocks.event` is later than `clocks.published`, `evidence_type` is `forecast`.
+  A month or year counts from its first day, so an event in the month or year
+  that contains the publication date is not later.
 
 ### Defeaters
 
@@ -215,7 +217,9 @@ on changed after the claim was last derived.
   staleness spreads to the next layer.
 - **[lint, with --baseline DIR]** DIR is a copy of the package from before the
   pass. A claim whose `statement`, `status` or defeaters differ from the
-  baseline has `changed_pass` equal to the current pass.
+  baseline has `changed_pass` equal to the current pass. `forecast-log.jsonl`
+  and `passes.jsonl` still start with every line of the baseline's copies:
+  a pass appends to them and never rewrites them.
 - `view_graph.py dependents <package> <claim-id>` lists everything that
   depends on a claim. `view_graph.py stale <package>` lists what is stale.
   `view_graph.py assumptions <package>` lists each assumption with its
@@ -262,7 +266,7 @@ One JSON object per line. Lines are never edited or removed.
   `reason`. Entry dates and passes never go down.
 - `basis` is `base-rate`, `panel` (several independent forecasters, combined)
   or `update` (a maintain pass moved it without a panel).
-- **[lint]** A `panel` entry lists at least three `runs`. A binary `p` equals
+- **[lint]** A `panel` entry lists at least five `runs`. A binary `p` equals
   the mean of the runs in log-odds (runs clipped to [0.01, 0.99]; tolerance
   0.01). A categorical `p` equals the normalized geometric mean of the runs
   (each probability floored at 0.01; tolerance 0.01).
@@ -331,7 +335,8 @@ how = ""                         # required for acquire: where the answer can be
   end of the last earlier pass with `interrupt` true, or the scenario forecast
   was replaced since that pass (the old one is `void` and `[base_rate].forecast`
   names a new one).
-  `view_graph.py interrupt <package>` computes it.
+  `view_graph.py interrupt <package>` computes it. While a pass is running
+  (`view.toml pass` is above the last line's pass), it answers for that pass.
 
 ## sources/index.toml
 
@@ -362,3 +367,25 @@ The reader view is for the owner, who has not seen the package. It is one page.
   reading, the top open questions, and the named gaps.
 - It states plainly that it is a judgment and not an instrument
   recommendation when the project's rules require that.
+
+## Pass tools
+
+Each tool prints `--help`. None of them writes outside the package it names.
+
+- `view_graph.py digest <package>` prints every claim with its kind and
+  statement, each assumption's signpost and trigger, and the open defeaters,
+  with no probability. Source readers get it with the
+  [reader brief](reader-brief.md).
+- `view_apply.py check <package> <proposal.json>... [--staged DIR]` runs the
+  checker's evidence rules on readers' proposal files. `view_apply.py apply
+  <package> <decisions.json> --proposals <file>... [--staged DIR]` writes the
+  accepted items, new claims and edits, with the pass stamps above. It fails,
+  writing nothing, while any proposed item is undecided.
+- `view_graph.py brief <package> <forecast-id>` prints the material for the
+  [forecaster brief](forecaster-brief.md): the question, its rule, the base
+  rate, and every claim the forecast reaches. It warns on stderr when a
+  claim's text states a probability of the view.
+- `view_score.py pool <runs.jsonl> --package <package> --forecast <id>
+  --reason TEXT` combines panel runs and prints the `forecast-log.jsonl` line.
+- `view_graph.py close <package> --baseline DIR` prints the pass line's
+  `new_sources`, `changed_claims`, `fired_triggers` and `interrupt`.

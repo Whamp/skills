@@ -23,6 +23,7 @@ from pathlib import Path
 import tomllib
 from view_graph import find_claim_dependents
 from view_lint import check_view_package
+from view_lint_files import check_history_against_baseline, read_file_lines
 from view_package import (
     CLAIMS_DIR,
     FORECAST_LOG_FILE,
@@ -54,11 +55,6 @@ def _read_package_files(root: Path) -> dict[str, bytes]:
         for path in sorted(root.rglob("*"))
         if path.is_file()
     }
-
-
-def _read_lines(root: Path, relative: str) -> list[str]:
-    path = root / relative
-    return path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
 
 
 def _read_toml_or_empty(root: Path, relative: str) -> dict[str, object]:
@@ -93,9 +89,10 @@ def _pass_advance_problems(
             f"view.toml pass went from {before.view.pass_number} to "
             f"{after.view.pass_number}, not up by one"
         )
-    old_lines = _read_lines(before_dir, PASSES_FILE)
-    new_lines = _read_lines(after_dir, PASSES_FILE)
-    if new_lines[: len(old_lines)] != old_lines:
+    old_lines = read_file_lines(before_dir, PASSES_FILE)
+    new_lines = read_file_lines(after_dir, PASSES_FILE)
+    rewritten = check_history_against_baseline(after, before)
+    if any(f.file.startswith(PASSES_FILE) for f in rewritten):
         problems.append("earlier passes.jsonl lines were edited or removed")
     if len(new_lines) != len(old_lines) + 1:
         problems.append(
@@ -146,8 +143,9 @@ def judge_contradiction(
             )
 
     problems_c: list[str] = []
-    old_log = _read_lines(before_dir, FORECAST_LOG_FILE)
-    if _read_lines(after_dir, FORECAST_LOG_FILE)[: len(old_log)] != old_log:
+    old_log = read_file_lines(before_dir, FORECAST_LOG_FILE)
+    rewritten = check_history_against_baseline(after, before)
+    if any(f.file.startswith(FORECAST_LOG_FILE) for f in rewritten):
         problems_c.append("earlier forecast-log.jsonl lines were edited or removed")
     new_entries = after.forecast_log[len(old_log) :]
     for forecast_id in sorted(

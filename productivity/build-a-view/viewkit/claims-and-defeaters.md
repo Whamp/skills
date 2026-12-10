@@ -30,6 +30,7 @@ Write `stake` for every evidence claim: who the source is, what it sells and to 
 - An `inference` is one step you reason: convert, combine, compare, or generalize. Do one step per claim.
 - A conclusion says no more than its weakest dependency. Words such as "all", "every", "none" and "in every scenario" need a claim for each member. Check each sentence of `VIEW.md` the same way.
 - `interested` is about the claim, not the publisher. It is true only when the source gains if the reader believes this claim. A filed figure that cuts against the source, or a measured value it has no reason to bend, is not interested. The same figure from the same source gets the same flag in every claim that uses it.
+- A claim or a defeater never states the view's own forecast probability or what the panel said. Those live in `forecast-log.jsonl` and `VIEW.md`.
 - A defeater is for a doubt you cannot remove. When a defeater says the statement leaves out a unit, a condition or a scope, fix the statement.
 - Discount both sides the same way. When the reader view says one side rests on interested sources, it gives the same count for the other side.
 - Evidence that nothing rests on cannot move the view. Before the panel runs, run `view_graph.py unused <package>`. Connect each listed claim that bears on a scenario to an inference, or name it in a `counter` defeater on the conclusion it weakens. Look hardest at the claims that cut against your conclusions.

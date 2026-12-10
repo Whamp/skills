@@ -7,9 +7,11 @@ rule ids and their one-line requirements are registered in view_lint.py.
 from __future__ import annotations
 
 import hashlib
+from pathlib import Path
 
-from view_graph import compute_interrupt, find_fired_triggers
+from view_graph import compute_interrupt, find_fired_triggers, is_pass_pending
 from view_package import (
+    FORECAST_LOG_FILE,
     PASSES_FILE,
     SOURCES_DIR,
     SOURCES_INDEX_FILE,
@@ -176,7 +178,9 @@ def check_passes(package: ViewPackage) -> list[LintFinding]:
                 "changed_pass is this pass.",
             )
         )
-    decision = compute_interrupt(package)
+    # While a pass is pending, compute_interrupt answers for it, not for the
+    # last line; pass-last-mismatch already reports that state.
+    decision = None if is_pass_pending(package) else compute_interrupt(package)
     if decision is not None and decision.expected != last.interrupt:
         why = "; ".join(decision.reasons) or "no interrupt condition holds"
         findings.append(
@@ -186,6 +190,40 @@ def check_passes(package: ViewPackage) -> list[LintFinding]:
                 f"interrupt must be {str(decision.expected).lower()} ({why}).",
             )
         )
+    return findings
+
+
+def read_file_lines(root: Path, relative: str) -> list[str]:
+    """Return one package file's lines, or [] when it is missing or not UTF-8."""
+    try:
+        return (root / relative).read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return []
+
+
+def check_history_against_baseline(
+    package: ViewPackage, baseline: ViewPackage
+) -> list[LintFinding]:
+    """forecast-log.jsonl and passes.jsonl still start with the baseline's lines."""
+    findings: list[LintFinding] = []
+    for relative in (FORECAST_LOG_FILE, PASSES_FILE):
+        before = read_file_lines(baseline.root, relative)
+        after = read_file_lines(package.root, relative)
+        changed = [
+            number
+            for number, line in enumerate(before, start=1)
+            if number > len(after) or after[number - 1] != line
+        ]
+        if changed:
+            findings.append(
+                LintFinding(
+                    "history-rewritten",
+                    f"{relative}:{changed[0]}",
+                    f"This line differs from the baseline or was removed; {relative} "
+                    "is append-only. Restore the baseline's lines and append below "
+                    "them.",
+                )
+            )
     return findings
 
 
