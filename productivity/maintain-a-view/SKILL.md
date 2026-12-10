@@ -85,7 +85,8 @@ reason in its last log entry.
    indexed this way, with no item accepted. Accept one evidence claim for each
    distinct fact that changes a claim, a reading or a forecast. A fact that
    several sources repeat gets one claim, from the source closest to its
-   origin. Then change the claim it touches:
+   origin. Then change the claim it touches, through the decisions file's
+   `edits` and `view_apply.py apply`:
    - `contradicts`: add a defeater of kind `counter` that names the new claim.
      The claim still holds while its support outweighs the new evidence. Set
      it to `contested` when the two are about equal, and to `broken` when the
@@ -94,11 +95,15 @@ reason in its last log entry.
    - `supports`: answer an open defeater when the new claim answers it. Support
      that answers no defeater needs no new claim.
 
-   Each changed claim gets `changed_pass` set to this pass. A source that
-   bears on no claim changes nothing but the index.
+   `apply` sets `changed_pass` on each changed claim. A source that bears on
+   no claim changes only the reading log, and the source index when the
+   source is new. Give every `apply` of the pass all of the pass's proposal
+   files.
 
 4. **Take readings and resolve forecasts.** For each due signpost, record the
-   reading with its evidence claim and set the next date. A new source that
+   reading with its evidence claim and set the next date. The evidence claim
+   of a reading or of an outcome is a proposal item like any other: a reader
+   takes it from the signpost's or the resolution's source in step 2. A new source that
    states a signpost's value is a reading whenever it arrives: record it in
    this pass, even when `next_reading` is later. When a reading meets
    its trigger, set `fired_pass` and `status = "broken"`. To record a
@@ -117,8 +122,10 @@ reason in its last log entry.
 
 5. **Re-derive what went stale.** Run `view_graph.py stale <package>`. For
    each stale claim, read its dependencies as they now are and decide again:
-   does the statement still follow? Set `derived_pass`. When the statement or
-   status changes, set `changed_pass` too; that makes the next layer stale.
+   does the statement still follow? List the claim under `rederived` in the
+   decisions file, or under `edits` when its statement or status changes.
+   `view_apply.py apply` then sets `derived_pass`, and `changed_pass` for a
+   change, which makes the next layer stale.
    Repeat until the command lists nothing. A claim whose dependency is broken
    cannot hold: narrow it, contest it or break it. When an input of a script
    in `models/` changed, run the script again before you re-derive its
@@ -135,10 +142,12 @@ reason in its last log entry.
    `reader-brief.md` to a reader that did not propose these claims, on a
    model from a different family when the adapter names one that is
    available. Fix each fault it returns through the decisions file and
-   `view_apply.py apply`, then repeat step 5. When a fault recurs in one
-   source or one kind of error, have every claim from that source or of that
-   kind re-checked, not the whole package. Stop after two rounds and list
-   what is left in the report.
+   `view_apply.py apply`, then repeat step 5. That is one round. For the
+   second round, run `recheck` again: it lists the claims you fixed. When a
+   fault recurred in one source or one kind of error, add every claim from
+   that source or of that kind to the second round's list by hand, with the
+   same fields; do not re-read the whole package. Stop after two rounds and
+   list what is left in the report.
 
 7. **Re-forecast.** For each stale forecast: when a claim it rests on changed
    its statement or status, run the panel again with the brief and the current

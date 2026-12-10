@@ -31,7 +31,7 @@ Every conclusion reaches at least one assumption. If one does not, its premise i
 
 Every assumption has at least one `[[defeater]]`: a known reason it could be false. Choose its `kind` from the list in the format. State the event or fact that would make the assumption false.
 
-- Leave it `open` while nothing answers it. The assumption is then vulnerable, and it needs an open question (section 5).
+- Leave it `open` while nothing answers it. The assumption is then vulnerable, and it needs an open question (section 4).
 - Set it `answered` only when claims that `holds` show it does not apply. List them in `answered_by` and write `answer`. Do not answer a defeater to avoid writing a question.
 - Set it `accepted` when it is true. Narrow the assumption, or set its `status` to `contested` or `broken`.
 

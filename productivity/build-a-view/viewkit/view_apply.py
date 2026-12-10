@@ -2,7 +2,7 @@
 
 Usage:
     python3 view_apply.py check <package> <proposal.json>... [--staged DIR]
-    python3 view_apply.py apply <package> <decisions.json> --proposals <file>...
+    python3 view_apply.py apply <package> <decisions.json> [--proposals <file>...]
                                 [--staged DIR]
 
 A proposal file is what one source reader writes; reader-brief.md gives its
@@ -21,10 +21,13 @@ to every proposal; apply fails, writing nothing, when any proposed evidence id
 is neither accepted nor rejected. It takes the pass from view.toml, sets
 changed_pass and derived_pass the way package-format.md requires, writes one
 reading-log.jsonl line for each source in the proposals' sources_read (its
-pass, source, readers, scope, and the number of accepted items from it), and
+pass, source, readers, scope, and the number of evidence claims from it that
+the pass added or changed), and
 writes a file only when its content changes, so a second run changes nothing.
 It replaces this pass's reading-log line of each source it writes and keeps
-every other line:
+every other line, so give every apply of a pass all of the pass's proposal
+files. A pass with no proposal, which only edits or re-derives claims, leaves
+--proposals out:
 
     {
       "accept": ["c-new-fact"],
@@ -73,7 +76,6 @@ import math
 import re
 import shutil
 import sys
-from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -110,7 +112,6 @@ PROPOSAL_KEYS = frozenset(
         "reader",
         "sources_read",
         "evidence",
-        "bears_on_no_claim",
         "staged_sources",
         "notes",
     )
@@ -177,6 +178,13 @@ DEFEATER_CHANGE_KEYS = frozenset(
 # The defeater fields a change_defeaters entry may set.
 DEFEATER_CHANGED_FIELDS = ("text", "status", "answer", "answered_by", "raised_by")
 _STANDARD_TABLES = ("source", "clocks")  # written as [table]; others inline
+# Proposal keys of an earlier kit, each with what to do in its place.
+RETIRED_PROPOSAL_KEYS = {
+    "bears_on_no_claim": (
+        "bears_on_no_claim is no longer read; list each of those sources in "
+        "sources_read with its source_id"
+    ),
+}
 
 
 class DecisionError(ValueError):
@@ -298,7 +306,11 @@ def read_proposals(paths: Sequence[Path]) -> ProposalSet:
             faults.append(ProposalFault(file, "-", "the file must hold one object"))
             continue
         faults += [
-            ProposalFault(file, "-", f"unknown top-level field {key!r}")
+            ProposalFault(
+                file,
+                "-",
+                RETIRED_PROPOSAL_KEYS.get(key, f"unknown top-level field {key!r}"),
+            )
             for key in _unknown_keys(data, PROPOSAL_KEYS)
         ]
         items = _object_list(data.get("evidence", []))
@@ -1035,8 +1047,10 @@ def _plan_reading_log(
 ) -> None:
     """Plan this pass's reading-log.jsonl line for each source the readers read.
 
-    A line counts the accepted evidence items from its source. It replaces
-    this pass's earlier line for the same source; every other line stays.
+    A line counts the evidence claims from its source that this pass added
+    or changed: those in the package already, from an earlier apply of the
+    pass, and those accepted now. It replaces this pass's earlier line for
+    the same source; every other line stays.
     """
     assert package.view is not None
     pass_number = package.view.pass_number
@@ -1051,7 +1065,12 @@ def _plan_reading_log(
                 values.append(value)
     if not readers:
         return
-    counts = Counter(accepted_sources.values())
+    used: dict[str, set[str]] = {}
+    for claim in package.claims.values():
+        if claim.source is not None and claim.changed_pass == pass_number:
+            used.setdefault(claim.source.id, set()).add(claim.id)
+    for claim_id, source in accepted_sources.items():
+        used.setdefault(source, set()).add(claim_id)
     new_lines = {
         source: json.dumps(
             {
@@ -1059,7 +1078,7 @@ def _plan_reading_log(
                 "source": source,
                 "reader": "; ".join(readers[source]),
                 "scope": "; ".join(scopes[source]),
-                "claims": counts[source],
+                "claims": len(used.get(source, ())),
             },
             ensure_ascii=False,
         )
@@ -1179,7 +1198,13 @@ def _build_argument_parser() -> argparse.ArgumentParser:
     apply_parser = commands.add_parser("apply", help="apply a decisions file")
     apply_parser.add_argument("package", type=Path)
     apply_parser.add_argument("decisions", type=Path)
-    apply_parser.add_argument("--proposals", type=Path, nargs="+", required=True)
+    apply_parser.add_argument(
+        "--proposals",
+        type=Path,
+        nargs="*",
+        default=[],
+        help="every proposal file of the pass; none when the pass has no proposal",
+    )
     apply_parser.add_argument("--staged", type=Path, help="staged source folder")
     return parser
 

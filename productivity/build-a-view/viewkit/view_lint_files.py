@@ -329,6 +329,16 @@ def _check_model_claims(package: ViewPackage) -> list[LintFinding]:
                         f"{subject} names {claim_id!r}, which is not a claim.",
                     )
                 )
+        if not entry.outputs:
+            findings.append(
+                LintFinding(
+                    "model-no-output",
+                    MODELS_INDEX_FILE,
+                    f"{subject} names no output; name the inference or conclusion "
+                    "that states its result.",
+                )
+            )
+            continue
         outputs = [package.claims[i] for i in entry.outputs if i in package.claims]
         for output in outputs:
             output_id = output.id

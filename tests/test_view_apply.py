@@ -248,6 +248,13 @@ class CheckTests(ApplyTestCase):
         faults = self.check(self.write_json("bad.json", proposal(item)))
         self.assertTrue(any("dependency-unknown" in f for f in faults), faults)
 
+    def test_a_proposal_with_the_retired_no_claim_list_is_reported(self) -> None:
+        data = proposal(copy.deepcopy(READING_ITEM), SUPPORT_ITEM)
+        data["bears_on_no_claim"] = ["A note that changed nothing"]
+        faults = self.check(self.write_json("old.json", data))
+        self.assertEqual(len(faults), 1, faults)
+        self.assertIn("list each of those sources in sources_read", faults[0])
+
     def test_missing_staged_file_is_reported(self) -> None:
         (self.staged / STAGED_FILE).unlink()
         faults = self.check()
@@ -547,8 +554,13 @@ class ApplyTests(ApplyTestCase):
         (self.package / "reading-log.jsonl").write_text(
             json.dumps(earlier) + "\n" + json.dumps(other) + "\n", encoding="utf-8"
         )
-        self.assertEqual(self.apply(self.decisions())[0], 0)
-        # The same pass again, now taking nothing from the note.
+        rejected: dict[str, object] = {
+            "reject": {"c-e4": "Superseded.", "c-e5": "Answers no defeater."},
+            "sources": [STAGED_FILE],
+        }
+        self.assertEqual(self.apply(rejected)[0], 0)
+        self.assertEqual(self.reading_log()[-1]["claims"], 0)
+        # The same pass again: the reader skipped a part, and one item is taken.
         skipped = "the appendix, which is charts only"
         data = proposal(
             copy.deepcopy(READING_ITEM),
@@ -556,11 +568,7 @@ class ApplyTests(ApplyTestCase):
             read={**MARKET_NOTE_READ, "skipped": skipped},
         )
         self.proposal = self.write_json("r1.json", data)
-        rejected: dict[str, object] = {
-            "reject": {"c-e4": "Superseded.", "c-e5": "Answers no defeater."},
-            "sources": [STAGED_FILE],
-        }
-        self.assertEqual(self.apply(rejected)[0], 0)
+        self.assertEqual(self.apply(self.decisions())[0], 0)
         self.assertEqual(
             self.reading_log(),
             [
@@ -571,10 +579,31 @@ class ApplyTests(ApplyTestCase):
                     "source": "web:market-note",
                     "reader": "r1",
                     "scope": "whole; skipped: the appendix, which is charts only",
-                    "claims": 0,
+                    "claims": 1,
                 },
             ],
         )
+
+    def test_a_later_apply_still_counts_the_claims_the_pass_already_wrote(
+        self,
+    ) -> None:
+        self.assertEqual(self.apply(self.decisions())[0], 0)
+        # c-e4 is in the package now. A later apply that no longer accepts it
+        # does not delete it, so the source still has one claim in this pass.
+        rejected: dict[str, object] = {
+            "reject": {"c-e4": "Superseded.", "c-e5": "Answers no defeater."},
+            "sources": [STAGED_FILE],
+        }
+        self.assertEqual(self.apply(rejected)[0], 0)
+        self.assertEqual(self.reading_log()[-1]["claims"], 1)
+
+    def test_a_pass_with_no_proposal_applies_edits_alone(self) -> None:
+        path = self.write_json("decisions.json", {"rederived": ["c-k1"]})
+        code, output = run_apply_cli("apply", str(self.package), str(path))
+        self.assertEqual(code, 0, output)
+        claims = view_package.load_view_package(self.package).claims
+        self.assertEqual(claims["c-k1"].derived_pass, 2)
+        self.assertFalse((self.package / "reading-log.jsonl").exists())
 
     def test_a_defeater_can_name_the_claims_that_raise_it(self) -> None:
         decisions = self.decisions()

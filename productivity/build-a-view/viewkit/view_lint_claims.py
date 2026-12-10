@@ -19,6 +19,7 @@ from view_graph import (
     is_claim_changed,
     reachable_claim_ids,
     reading_meets_trigger,
+    support_edges,
 )
 from view_package import (
     SOURCES_DIR,
@@ -531,11 +532,11 @@ def check_claim_graph(package: ViewPackage) -> list[LintFinding]:
         for forecast in package.forecasts.values()
         for claim_id in forecast.depends_on
     }
-    forecast_reached |= reachable_claim_ids(claims, forecast_reached, graph_edges)
+    forecast_reached |= reachable_claim_ids(claims, forecast_reached, support_edges)
     for claim in claims.values():
         if claim.kind != "conclusion":
             continue
-        supported = reachable_claim_ids(claims, [claim.id], graph_edges)
+        supported = reachable_claim_ids(claims, [claim.id], support_edges)
         if not any(claims[c].kind == "evidence" for c in supported):
             findings.append(
                 LintFinding(

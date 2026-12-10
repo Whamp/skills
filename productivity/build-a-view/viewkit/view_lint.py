@@ -156,6 +156,7 @@ LINT_RULES: dict[str, str] = {
     "model-unindexed": "Every script in models/ has exactly one index entry.",
     "model-file-missing": "Every models/index.toml entry names a file in models/.",
     "model-claim-unknown": "A model's inputs and outputs name existing claims.",
+    "model-no-output": "A model names the claim that states its result.",
     "model-output-kind": "A model output is an inference or a conclusion.",
     "model-output-not-dependent": "Each model input is a dependency of one of its outputs.",
     "reading-log-line-invalid": "A reading-log line names a source; claims >= 0.",

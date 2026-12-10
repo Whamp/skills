@@ -203,17 +203,32 @@ class PoolTests(unittest.TestCase):
         lines: list[object] = [
             {"p": p, "seat": seat} for p, seat in zip(BINARY_PANEL_RUNS, seats)
         ]
-        lines.insert(2, {"ok": False, "error": "timeout"})
+        lines.insert(2, {"ok": False, "error": "timeout", "seat": "glm", "p": 0.9})
         line = self.pool_line(lines)
         self.assertEqual((line["seats"], line["p"]), (seats, BINARY_PANEL_P))
         append_to_file(self.package, "forecast-log.jsonl", json.dumps(line) + "\n")
         self.assertEqual(view_lint.lint_view_package_dir(self.package), [])
 
-    def test_seats_are_left_out_unless_every_run_names_one(self) -> None:
+    def test_seats_are_left_out_when_no_run_names_one(self) -> None:
+        self.assertNotIn("seats", self.pool_line(list(BINARY_PANEL_RUNS)))
+
+    def test_runs_where_only_some_name_a_seat_are_refused(self) -> None:
         named: list[object] = [{"p": p, "seat": "opus"} for p in BINARY_PANEL_RUNS]
         for unnamed in ({"p": BINARY_PANEL_RUNS[-1]}, {"p": 0.8, "seat": " "}):
             with self.subTest(last=unnamed):
-                self.assertNotIn("seats", self.pool_line([*named[:-1], unnamed]))
+                runs = self.write_runs([*named[:-1], unnamed])
+                code, output, errors = run_score_cli(
+                    "pool",
+                    str(runs),
+                    "--package",
+                    str(self.package),
+                    "--forecast",
+                    "f-binary",
+                    "--reason",
+                    "Panel with one unnamed seat.",
+                )
+                self.assertEqual((code, output), (1, ""))
+                self.assertIn(f"line {len(named)} names no seat", errors)
 
     def test_forecast_line_needs_five_runs(self) -> None:
         runs = self.write_runs(list(BINARY_PANEL_RUNS[:4]))

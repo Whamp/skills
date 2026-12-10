@@ -279,7 +279,8 @@ One JSON object per line. Lines are never edited or removed.
   or `update` (a maintain pass moved it without a panel).
 - `seats` (optional, on a `panel` entry) names the model seat of each run, in
   the order of `runs`, so later scores can compare seats. `view_score.py pool`
-  writes it when every run record names its `seat`. **[lint]** When present it
+  writes it when every run record names its `seat`, and refuses a file where
+  only some do. **[lint]** When present it
   is a list of non-empty strings with one entry per run.
 - **[lint]** A `panel` entry lists at least five `runs`. A binary `p` equals
   the mean of the runs in log-odds (runs clipped to [0.01, 0.99]; tolerance
@@ -372,8 +373,8 @@ the current pass from the readers' proposals and the decisions file.
 {"pass": 5, "source": "corpus:jpm-weekly-2026-12-12", "reader": "r3", "scope": "whole; skipped: the rates appendix", "claims": 0}
 ```
 
-- `claims` is the number of evidence items accepted from the source in that
-  pass; 0 means it was read and nothing from it was used.
+- `claims` is the number of evidence claims from the source that the pass
+  added or changed; 0 means it was read and nothing from it was used.
 - **[lint]** `pass` is an integer no later than `view.toml pass`, `source` is
   not empty, and `claims` is an integer of 0 or more.
 - Lines are never edited by a later pass (see the `--baseline` rule above).
@@ -418,7 +419,8 @@ outputs = ["c-inf-..."] # claims whose statements carry the script's results
 - When an input changed, run the script again before you re-derive its outputs.
 - **[lint]** Every file in `models/` other than `index.toml` and Markdown
   files has exactly one entry, and every entry's `file` exists in `models/`.
-- **[lint]** `inputs` and `outputs` name existing claims. Each output is an
+- **[lint]** `inputs` and `outputs` name existing claims, and an entry has
+  at least one output. Each output is an
   inference or a conclusion. Each input is a direct dependency of at least one
   output, so a change to the input makes the output it feeds stale. A script
   with several outputs may read an input for only one of them.
@@ -445,7 +447,7 @@ Each tool prints `--help`. None of them writes outside the package it names.
   [reader brief](reader-brief.md).
 - `view_apply.py check <package> <proposal.json>... [--staged DIR]` runs the
   checker's evidence rules on readers' proposal files. `view_apply.py apply
-  <package> <decisions.json> --proposals <file>... [--staged DIR]` writes the
+  <package> <decisions.json> [--proposals <file>...] [--staged DIR]` writes the
   accepted items, new claims and edits, with the pass stamps above, and this
   pass's `reading-log.jsonl` line for each source the proposals read. It
   fails, writing nothing, while any proposed item is undecided.

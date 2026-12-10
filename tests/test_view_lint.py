@@ -657,6 +657,10 @@ RULE_MUTATIONS: dict[str, RuleMutation] = {
         write_models(MODEL_INDEX.replace('inputs = ["c-e1"]', 'inputs = ["c-x"]')),
         "models/index.toml",
     ),
+    "model-no-output": RuleMutation(
+        write_models(MODEL_INDEX.replace('outputs = ["c-i1"]', "outputs = []")),
+        "models/index.toml",
+    ),
     "model-output-kind": RuleMutation(
         write_models(MODEL_INDEX.replace('outputs = ["c-i1"]', 'outputs = ["c-e2"]')),
         "models/index.toml",
@@ -1137,6 +1141,33 @@ class OptionalRecordTests(ViewPackageTestCase):
             self.package, "claims/c-e2.toml", 'status = "holds"', 'status = "broken"'
         )
         self.assertEqual(self.lint(with_baseline=False), [])
+
+    def test_a_counter_claim_does_not_ground_a_conclusion(self) -> None:
+        contest_unconclusively(self.package)
+        counter_raised_by('["c-e2"]')(self.package)
+        self.assertIn(
+            ("conclusion-unsupported", "claims/c-k1.toml"),
+            self.lint(with_baseline=False),
+        )
+
+    def test_a_conclusion_that_only_raises_a_doubt_needs_its_own_forecast(
+        self,
+    ) -> None:
+        # c-k2 copies c-k1; no forecast lists it, and c-k1 only names it as
+        # the evidence for a doubt.
+        text = (self.package / "claims" / "c-k1.toml").read_text(encoding="utf-8")
+        (self.package / "claims" / "c-k2.toml").write_text(
+            text.replace('id = "c-k1"', 'id = "c-k2"'), encoding="utf-8"
+        )
+        counter_raised_by('["c-k2"]')(self.package)
+        self.assertIn(
+            ("conclusion-unforecast", "claims/c-k2.toml"),
+            self.lint(with_baseline=False),
+        )
+
+    def test_a_script_with_two_index_entries_is_reported(self) -> None:
+        write_models(MODEL_INDEX + MODEL_INDEX)(self.package)
+        self.assertIn(("model-unindexed", f"models/{MODEL_FILE}"), self.lint())
 
     def test_reading_log_lines_and_seats_lint_clean(self) -> None:
         write_reading_log(reading_log_line(), reading_log_line(claims=0))(self.package)

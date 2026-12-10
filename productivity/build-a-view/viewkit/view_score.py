@@ -13,7 +13,8 @@ under "p" (at the top or under "parsed"). Lines with "ok": false are skipped
 and counted. With --forecast it prints a complete forecast-log.jsonl panel
 line for the pass in view.toml, ready to append. When every usable line
 names its model in a non-empty string "seat", the line also carries "seats",
-one per run in the order of runs.
+one per run in the order of runs. A file where only some usable lines name a
+seat is refused.
 
 Each resolved forecast is scored with the last forecast-log.jsonl entry dated
 strictly before its resolved_on. Binary: (p - outcome)^2 with yes = 1, no = 0.
@@ -205,6 +206,7 @@ def read_panel_runs(text: str) -> PanelRuns:
     """Read runs.jsonl text; raise PanelRunsError naming the first bad line."""
     runs: list[float | dict[str, float]] = []
     seats: list[str | None] = []
+    numbers: list[int] = []
     skipped = 0
     for number, line in enumerate(text.splitlines(), start=1):
         if not line.strip():
@@ -225,9 +227,15 @@ def read_panel_runs(text: str) -> PanelRuns:
         runs.append(run)
         seat = record.get("seat") if isinstance(record, dict) else None
         seats.append(seat if isinstance(seat, str) and seat.strip() else None)
+        numbers.append(number)
     named = [seat for seat in seats if seat is not None]
-    all_named = bool(runs) and len(named) == len(runs)
-    return PanelRuns(tuple(runs), skipped, tuple(named) if all_named else None)
+    if named and len(named) != len(runs):
+        unnamed = next(n for n, seat in zip(numbers, seats) if seat is None)
+        raise PanelRunsError(
+            f"line {unnamed} names no seat, but other runs do; give every run a "
+            "seat, or none"
+        )
+    return PanelRuns(tuple(runs), skipped, tuple(named) if named else None)
 
 
 def pool_panel_runs(

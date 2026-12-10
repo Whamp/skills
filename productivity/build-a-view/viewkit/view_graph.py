@@ -41,6 +41,15 @@ def graph_edges(claim: Claim) -> tuple[str, ...]:
     return claim.graph_dependencies()
 
 
+def support_edges(claim: Claim) -> tuple[str, ...]:
+    """Edges to the claims this one needs: depends_on plus answered_by.
+
+    raised_by is left out: a claim that argues against this one does not
+    ground it and does not tie it to a forecast.
+    """
+    return claim.support_dependencies()
+
+
 def depends_on_edges(claim: Claim) -> tuple[str, ...]:
     """Edges through depends_on only."""
     return claim.depends_on

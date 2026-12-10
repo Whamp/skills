@@ -80,7 +80,9 @@ questions.
   view, or an earlier probability.
 - Use subagents where the harness has them, or the panel command that the
   project adapter names. The adapter may name seats from several model
-  families. A seat that fails is replaced, so the panel still has five runs.
+  families. A seat that fails is replaced once. The panel command fails when
+  the panel is still short of five runs, and `view_score.py pool` refuses
+  fewer than five.
   The seat of each run is saved in the log entry's `seats`, so later scores
   can compare seats.
 - Combine binary answers by the mean in log-odds, after clipping each to
