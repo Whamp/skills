@@ -997,7 +997,7 @@ class RuleBoundaryTests(ViewPackageTestCase):
         self.assertEqual(self.lint(with_baseline=False), [])
 
 
-CORRECTION = "VIEW.md said vacancy was 3.1%; the survey says 3.6%."
+CORRECTION = "VIEW.md said vacancy was 3.1%; the survey it cited says 3.6%."
 
 
 class PassCorrectionTests(ViewPackageTestCase):
@@ -1014,6 +1014,10 @@ class PassCorrectionTests(ViewPackageTestCase):
 
     def test_corrections_with_interrupt_lint_clean(self) -> None:
         self.log_pass_two(corrections=[CORRECTION], interrupt=True)
+        self.assertEqual(self.lint(False), [])
+
+    def test_an_empty_corrections_list_does_not_interrupt(self) -> None:
+        self.log_pass_two(corrections=[])
         self.assertEqual(self.lint(False), [])
 
     def test_corrections_must_be_a_list_of_non_empty_strings(self) -> None:

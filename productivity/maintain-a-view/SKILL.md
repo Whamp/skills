@@ -141,12 +141,14 @@ reason in its last log entry.
 7. **Rewrite the reader view.** Lead `## What changed` with this pass: what
    arrived, which claims moved, the probabilities before and after, any fired
    trigger and its action, and the score of any resolved forecast. Name each
-   statement in the earlier reader view, or in earlier reports to the owner,
-   that this pass found wrong.
+   **correction**: a statement in the earlier reader view, or in earlier
+   reports to the owner, that was already wrong when the owner was given it.
+   A statement that was right then, and that new evidence has since changed,
+   is an ordinary update, not a correction.
 
 8. **Close the pass.** Run `view_graph.py close <package> --baseline
-   <baseline>`, with one `--correction TEXT` for each wrong statement step 7
-   named: it prints the pass line's `new_sources`, `changed_claims`,
+   <baseline>`, with one `--correction TEXT` for each correction step 7
+   named, where TEXT says what was wrong and what is right. It prints the pass line's `new_sources`, `changed_claims`,
    `fired_triggers`, `interrupt` and any `corrections`. Append the pass line
    to `passes.jsonl` with those, the outcome and the new `evidence_horizon`. Run
    `view_lint.py <package> --baseline <baseline>` until it reports zero
@@ -155,10 +157,11 @@ reason in its last log entry.
    says.
 
 9. **Tell the owner, or stay quiet.** When `interrupt` is true, send the
-   owner the `## What changed` section and the action a fired trigger names,
-   the way the adapter says. With no way named, lead your report with them.
-   When the pass has `corrections`, they come first. When it is false, the
-   pass line is the whole report, unless the adapter asks for a full report.
+   owner the pass's `corrections` first, when it has any, then the
+   `## What changed` section and the action a fired trigger names, the way
+   the adapter says. With no way named, lead your report with them. When
+   `interrupt` is false, the pass line is the whole report, unless the
+   adapter asks for a full report.
 
 ## Triage
 

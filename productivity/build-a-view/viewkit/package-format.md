@@ -327,8 +327,10 @@ how = ""                         # required for acquire: where the answer can be
 - `outcome` of a maintain pass is `unchanged`, `updated` or `blocked`.
 - `evidence_horizon` is the latest publication date the pass looked at.
 - `corrections` (optional) lists each statement the owner was given earlier,
-  in an earlier `VIEW.md` or report, that this pass found wrong, with what is
-  right. **[lint]** When present it is a list of non-empty strings.
+  in an earlier `VIEW.md` or report, that was already wrong when it was
+  given, with what is right. A statement that was right then, and that new
+  evidence has since changed, is an update, not a correction.
+  **[lint]** When present it is a list of non-empty strings.
 - **[lint]** The last line's `pass` equals `view.toml pass`. Pass numbers rise by one.
 - **[lint]** `fired_triggers` of pass N is exactly the set of assumptions whose
   `fired_pass` is N.

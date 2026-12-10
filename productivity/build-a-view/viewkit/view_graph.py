@@ -793,6 +793,12 @@ def _run_brief(package: ViewPackage, forecast_id: str, today: datetime.date) -> 
 def _run_close(
     package: ViewPackage, baseline_dir: Path, corrections: Sequence[str]
 ) -> int:
+    if any(not text.strip() for text in corrections):
+        print(
+            "A --correction is empty. Give the wrong statement and what is right.",
+            file=sys.stderr,
+        )
+        return 2
     close = compute_pass_close(package, load_view_package(baseline_dir), corrections)
     if close is None:
         print(
