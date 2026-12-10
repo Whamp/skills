@@ -3,6 +3,10 @@ id: 01M9GMD9964WJ3D4Q99F8JY634
 anchor: def _check_model_claims
 created: 2026-12-10T18:45:49Z
 norm: '1'
+sig: 130c204d40f3fcfc
+body_hash: 3713571d2b6e7e13
+raw_hash: 0fda17096725b3f4
+lines: 314-360
 supersedes: 01M9GM15BE1EG6D09ES1DNXE88
 ---
 
