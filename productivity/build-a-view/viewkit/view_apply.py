@@ -2,23 +2,32 @@
 
 Usage:
     python3 view_apply.py check <package> <proposal.json>... [--staged DIR]
-    python3 view_apply.py apply <package> <decisions.json> --proposals <file>...
+    python3 view_apply.py apply <package> <decisions.json> [--proposals <file>...]
                                 [--staged DIR]
 
 A proposal file is what one source reader writes; reader-brief.md gives its
 shape. check runs the checker's own evidence-claim rules on every proposed
 item (quote occurs exactly once, numbers in the quote, stake, clocks, field
-types, defeater kinds, source index use), and also reports an id already in
-the package or proposed twice, and a bears_on that names no claim or uses
-another relation. It prints one line per fault and exits 1 when any.
+types, defeater kinds, source index use, raised_by names claims), and also
+reports an id already in the package or proposed twice, a bears_on that names
+no claim or uses another relation, a sources_read entry without its
+source_id, and an item whose source_id is not in its sources_read. It prints
+one line per fault and exits 1 when any.
 --staged is the folder that holds source snapshots no corpus holds yet; a
 proposed sources/<file> path is read from it until apply copies the file.
 
 apply writes the package. The decisions file is the record of what happened
 to every proposal; apply fails, writing nothing, when any proposed evidence id
 is neither accepted nor rejected. It takes the pass from view.toml, sets
-changed_pass and derived_pass the way package-format.md requires, and writes a
-file only when its content changes, so a second run changes nothing:
+changed_pass and derived_pass the way package-format.md requires, writes one
+reading-log.jsonl line for each source in the proposals' sources_read (its
+pass, source, readers, scope, and the number of evidence claims from it that
+the pass added or changed), and
+writes a file only when its content changes, so a second run changes nothing.
+It replaces this pass's reading-log line of each source it writes and keeps
+every other line, so give every apply of a pass all of the pass's proposal
+files. A pass with no proposal, which only edits or re-derives claims, leaves
+--proposals out:
 
     {
       "accept": ["c-new-fact"],
@@ -33,7 +42,8 @@ file only when its content changes, so a second run changes nothing:
                           "add_depends_on": ["c-new-fact"], "remove_depends_on": [],
                           "reading": {"value": 3.58, "claim": "c-new-fact"},
                           "next_reading": "2027-01-15",
-                          "add_defeaters": [{"kind": "counter", "text": "..."}],
+                          "add_defeaters": [{"kind": "counter", "text": "...",
+                                             "raised_by": ["c-new-fact"]}],
                           "change_defeaters": [{"match": "unique words of its text",
                                                 "status": "answered", "answer": "...",
                                                 "answered_by": ["c-new-fact"]}]}},
@@ -45,6 +55,8 @@ file only when its content changes, so a second run changes nothing:
 - sources: staged files to copy into sources/, indexed from the proposal's
   staged_sources entry with sha256 and first_pass.
 - new_claims: inferences, assumptions and conclusions; defeaters as above.
+  A defeater's raised_by lists the claims that carry the evidence for the
+  doubt; it may also appear in a proposal's defeaters and in change_defeaters.
 - edits: changes to claims already in the package. A defeater is named by
   whole words that occur in its text only. A list field of another shape is an
   error. A reading that meets the trigger sets
@@ -71,6 +83,7 @@ from pathlib import Path
 import tomllib
 from view_graph import is_claim_changed, reading_meets_trigger
 from view_lint_claims import (
+    check_claim_graph,
     check_claim_identity,
     check_defeaters,
     check_evidence_claims,
@@ -78,6 +91,7 @@ from view_lint_claims import (
 from view_package import (
     CLAIM_FIELDS,
     CLAIMS_DIR,
+    READING_LOG_FILE,
     SOURCE_INDEX_FIELDS,
     SOURCES_DIR,
     SOURCES_INDEX_FILE,
@@ -98,7 +112,6 @@ PROPOSAL_KEYS = frozenset(
         "reader",
         "sources_read",
         "evidence",
-        "bears_on_no_claim",
         "staged_sources",
         "notes",
     )
@@ -156,9 +169,22 @@ EDIT_KEYS = frozenset(
         "change_defeaters",
     )
 )
-DEFEATER_INPUT_KEYS = frozenset(("kind", "text", "status", "answer", "answered_by"))
-DEFEATER_CHANGE_KEYS = frozenset(("match", "text", "status", "answer", "answered_by"))
+DEFEATER_INPUT_KEYS = frozenset(
+    ("kind", "text", "status", "answer", "answered_by", "raised_by")
+)
+DEFEATER_CHANGE_KEYS = frozenset(
+    ("match", "text", "status", "answer", "answered_by", "raised_by")
+)
+# The defeater fields a change_defeaters entry may set.
+DEFEATER_CHANGED_FIELDS = ("text", "status", "answer", "answered_by", "raised_by")
 _STANDARD_TABLES = ("source", "clocks")  # written as [table]; others inline
+# Proposal keys of an earlier kit, each with what to do in its place.
+RETIRED_PROPOSAL_KEYS = {
+    "bears_on_no_claim": (
+        "bears_on_no_claim is no longer read; list each of those sources in "
+        "sources_read with its source_id"
+    ),
+}
 
 
 class DecisionError(ValueError):
@@ -180,6 +206,7 @@ class ProposalSet:
 
     evidence: dict[str, tuple[str, JsonObject]]  # id -> (file, item)
     staged: dict[str, JsonObject]  # staged file name -> staged_sources entry
+    reads: tuple[tuple[str, JsonObject], ...]  # (reader, sources_read entry)
     faults: tuple[ProposalFault, ...]  # shape faults found while reading
 
 
@@ -205,7 +232,7 @@ def _item_shape_faults(file: str, item: JsonObject) -> list[ProposalFault]:
         for key in _unknown_keys(item, EVIDENCE_ITEM_KEYS)
     ]
     for name, allowed in (
-        ("defeaters", frozenset(("kind", "text"))),
+        ("defeaters", frozenset(("kind", "text", "raised_by"))),
         ("bears_on", frozenset(("claim", "relation", "why"))),
     ):
         entries = _object_list(item.get(name, []))
@@ -220,10 +247,53 @@ def _item_shape_faults(file: str, item: JsonObject) -> list[ProposalFault]:
     return faults
 
 
+def _sources_read(
+    file: str, data: JsonObject, items: Sequence[JsonObject]
+) -> tuple[list[tuple[str, JsonObject]], list[ProposalFault]]:
+    """Return (reader, sources_read entry) pairs and the faults in them.
+
+    Every entry names its source_id, and every item's source_id is among
+    them, so that the reading log records each source the reader read.
+    """
+    entries = _object_list(data.get("sources_read", []))
+    if entries is None:
+        return [], [ProposalFault(file, "-", "sources_read is a list of objects")]
+    reader = str(data.get("reader", ""))
+    faults: list[ProposalFault] = []
+    read_ids: set[str] = set()
+    for entry in entries:
+        source_id = entry.get("source_id")
+        if isinstance(source_id, str) and source_id.strip():
+            read_ids.add(source_id)
+        else:
+            faults.append(
+                ProposalFault(
+                    file,
+                    str(entry.get("title", "-")),
+                    "sources_read entry has no source_id; give the id of the "
+                    "source read",
+                )
+            )
+    for item in items:
+        source_id = item.get("source_id")
+        if isinstance(source_id, str) and source_id and source_id not in read_ids:
+            faults.append(
+                ProposalFault(
+                    file,
+                    str(item.get("id", "?")),
+                    f"source_id {source_id!r} is not in sources_read; list each "
+                    "source you read there",
+                )
+            )
+    pairs = [(reader, e) for e in entries if str(e.get("source_id", "")).strip()]
+    return pairs, faults
+
+
 def read_proposals(paths: Sequence[Path]) -> ProposalSet:
     """Read proposal files; shape faults and repeated ids become faults."""
     evidence: dict[str, tuple[str, JsonObject]] = {}
     staged: dict[str, JsonObject] = {}
+    reads: list[tuple[str, JsonObject]] = []
     faults: list[ProposalFault] = []
     for path in paths:
         file = str(path)
@@ -236,7 +306,11 @@ def read_proposals(paths: Sequence[Path]) -> ProposalSet:
             faults.append(ProposalFault(file, "-", "the file must hold one object"))
             continue
         faults += [
-            ProposalFault(file, "-", f"unknown top-level field {key!r}")
+            ProposalFault(
+                file,
+                "-",
+                RETIRED_PROPOSAL_KEYS.get(key, f"unknown top-level field {key!r}"),
+            )
             for key in _unknown_keys(data, PROPOSAL_KEYS)
         ]
         items = _object_list(data.get("evidence", []))
@@ -246,6 +320,9 @@ def read_proposals(paths: Sequence[Path]) -> ProposalSet:
                 ProposalFault(file, "-", "evidence and staged_sources are lists")
             )
             continue
+        file_reads, read_faults = _sources_read(file, data, items)
+        reads += file_reads
+        faults += read_faults
         for entry in entries:
             name = str(entry.get("file", ""))
             faults += [
@@ -267,7 +344,7 @@ def read_proposals(paths: Sequence[Path]) -> ProposalSet:
                 )
                 continue
             evidence[item_id] = (file, item)
-    return ProposalSet(evidence, staged, tuple(faults))
+    return ProposalSet(evidence, staged, tuple(reads), tuple(faults))
 
 
 # ---------------------------------------------------------------------------
@@ -282,8 +359,9 @@ def _defeater_record(entry: JsonObject, pass_number: int) -> dict[str, object]:
         "status": entry.get("status", "open"),
         "answer": entry.get("answer", ""),
     }
-    if entry.get("answered_by"):
-        record["answered_by"] = entry["answered_by"]
+    for key in ("answered_by", "raised_by"):
+        if entry.get(key):
+            record[key] = entry[key]
     record["changed_pass"] = pass_number
     return record
 
@@ -423,6 +501,7 @@ def find_evidence_faults(
         *check_claim_identity(proposed),
         *check_evidence_claims(proposed, staged_dir),
         *check_defeaters(merged),
+        *check_claim_graph(merged),
     ]
     for finding in findings:
         if finding.file in files:
@@ -707,7 +786,8 @@ def _plan_evidence(
     added: Mapping[str, JsonObject],
     staged_dir: Path | None,
     plan: ApplyPlan,
-) -> None:
+) -> dict[str, str]:
+    """Plan the accepted evidence claims; return each one's source id."""
     accepted = _decided_evidence(decisions, proposals, plan)
     overrides = decisions.get("overrides", {})
     if not isinstance(overrides, dict):
@@ -733,10 +813,13 @@ def _plan_evidence(
         for f in find_evidence_faults(package, items, added, staged_dir)
     ]
     assert package.view is not None
+    source_ids: dict[str, str] = {}
     for item_id, (_, item) in items.items():
         source_id = resolve_source_id(item, package, added)
+        source_ids[item_id] = source_id
         record = evidence_claim_record(item, source_id, package.view.pass_number)
         _claim_text_write(package, record, plan)
+    return source_ids
 
 
 def _stamp_fired_trigger(record: dict[str, object], pass_number: int) -> bool:
@@ -820,7 +903,7 @@ def _change_defeater(
         return f"change_defeaters match {match!r} names {len(hits)} defeaters, not 1"
     defeater = hits[0]
     before = dict(defeater)
-    for key in ("text", "status", "answer", "answered_by"):
+    for key in DEFEATER_CHANGED_FIELDS:
         if key in change:
             defeater[key] = change[key]
     if defeater != before:
@@ -935,6 +1018,88 @@ def _plan_edits(
             _claim_text_write(package, record, plan)
 
 
+def _read_scope(entry: JsonObject) -> str:
+    """Return what a reader read of one source, from its sources_read entry."""
+    read = str(entry.get("read", "")).strip()
+    skipped = str(entry.get("skipped", "")).strip()
+    return f"{read}; skipped: {skipped}" if skipped else read
+
+
+def _reading_log_key(line: str) -> tuple[int, str] | None:
+    """Return (pass, source) of a reading-log line, or None when unreadable."""
+    try:
+        record = json.loads(line)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(record, dict):
+        return None
+    pass_number, source = record.get("pass"), record.get("source")
+    if not isinstance(pass_number, int) or not isinstance(source, str):
+        return None
+    return pass_number, source
+
+
+def _plan_reading_log(
+    package: ViewPackage,
+    proposals: ProposalSet,
+    accepted_sources: Mapping[str, str],
+    plan: ApplyPlan,
+) -> None:
+    """Plan this pass's reading-log.jsonl line for each source the readers read.
+
+    A line counts the evidence claims from its source that this pass added
+    or changed: those in the package already, from an earlier apply of the
+    pass, and those accepted now. It replaces this pass's earlier line for
+    the same source; every other line stays.
+    """
+    assert package.view is not None
+    pass_number = package.view.pass_number
+    readers: dict[str, list[str]] = {}
+    scopes: dict[str, list[str]] = {}
+    for reader, entry in proposals.reads:
+        source = str(entry.get("source_id"))
+        scope = _read_scope(entry)
+        for found, value in ((readers, reader), (scopes, scope)):
+            values = found.setdefault(source, [])
+            if value and value not in values:
+                values.append(value)
+    if not readers:
+        return
+    used: dict[str, set[str]] = {}
+    for claim in package.claims.values():
+        if claim.source is not None and claim.changed_pass == pass_number:
+            used.setdefault(claim.source.id, set()).add(claim.id)
+    for claim_id, source in accepted_sources.items():
+        used.setdefault(source, set()).add(claim_id)
+    new_lines = {
+        source: json.dumps(
+            {
+                "pass": pass_number,
+                "source": source,
+                "reader": "; ".join(readers[source]),
+                "scope": "; ".join(scopes[source]),
+                "claims": len(used.get(source, ())),
+            },
+            ensure_ascii=False,
+        )
+        for source in readers
+    }
+    path = package.root / READING_LOG_FILE
+    current = path.read_text(encoding="utf-8") if path.is_file() else ""
+    kept: list[str] = []
+    this_pass = dict(new_lines)
+    for line in current.splitlines():
+        key = _reading_log_key(line)
+        if key is not None and key[0] == pass_number:
+            this_pass.setdefault(key[1], line)
+        else:
+            kept.append(line)
+    lines = kept + [this_pass[source] for source in sorted(this_pass)]
+    text = "".join(line + "\n" for line in lines)
+    if text != current:
+        plan.writes.append(PlannedWrite(path, text))
+
+
 def _pass_already_logged(package: ViewPackage) -> str | None:
     if package.view is None:
         return "view.toml does not load; fix it first"
@@ -969,7 +1134,10 @@ def plan_decisions(
     proposals = read_proposals(proposal_paths)
     plan.errors += [f"{f.file} {f.item}: {f.message}" for f in proposals.faults]
     added = _plan_sources(package, decisions, proposals, staged_dir, plan)
-    _plan_evidence(package, decisions, proposals, added, staged_dir, plan)
+    accepted_sources = _plan_evidence(
+        package, decisions, proposals, added, staged_dir, plan
+    )
+    _plan_reading_log(package, proposals, accepted_sources, plan)
     new_ids = _plan_new_claims(package, decisions, plan)
     accepted = _string_list(decisions.get("accept", [])) or []
     _plan_edits(package, decisions, {*accepted, *new_ids}, plan)
@@ -1030,7 +1198,13 @@ def _build_argument_parser() -> argparse.ArgumentParser:
     apply_parser = commands.add_parser("apply", help="apply a decisions file")
     apply_parser.add_argument("package", type=Path)
     apply_parser.add_argument("decisions", type=Path)
-    apply_parser.add_argument("--proposals", type=Path, nargs="+", required=True)
+    apply_parser.add_argument(
+        "--proposals",
+        type=Path,
+        nargs="*",
+        default=[],
+        help="every proposal file of the pass; none when the pass has no proposal",
+    )
     apply_parser.add_argument("--staged", type=Path, help="staged source folder")
     return parser
 

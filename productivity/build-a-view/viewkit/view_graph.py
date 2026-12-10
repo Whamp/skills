@@ -1,7 +1,8 @@
 """Dependency graph of a view package: dependents, staleness, assumptions.
 
 Claims depend on claims through depends_on and through each defeater's
-answered_by; forecasts depend on claims through forecasts.toml depends_on.
+answered_by and raised_by; forecasts depend on claims through forecasts.toml
+depends_on.
 The package works like a build: a claim is stale when a dependency changed
 (changed_pass) after the claim was last derived (derived_pass); a forecast is
 stale when a dependency changed after the pass of its latest log entry.
@@ -14,6 +15,7 @@ CLI:
     python3 view_graph.py unused <package>
     python3 view_graph.py brief <package> <forecast-id> [--today DATE]
     python3 view_graph.py digest <package>
+    python3 view_graph.py recheck <package> --baseline <dir>
     python3 view_graph.py close <package> --baseline <dir> [--correction TEXT]...
 """
 
@@ -28,15 +30,24 @@ from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from view_package import Claim, ViewPackage, load_view_package
+from view_package import Claim, ModelEntry, ViewPackage, load_view_package
 
 # Returns the claim ids one claim points to along one kind of edge.
 ClaimEdges = Callable[[Claim], tuple[str, ...]]
 
 
 def graph_edges(claim: Claim) -> tuple[str, ...]:
-    """Edges of the full dependency graph: depends_on plus answered_by."""
+    """Edges of the full dependency graph: depends_on, answered_by, raised_by."""
     return claim.graph_dependencies()
+
+
+def support_edges(claim: Claim) -> tuple[str, ...]:
+    """Edges to the claims this one needs: depends_on plus answered_by.
+
+    raised_by is left out: a claim that argues against this one does not
+    ground it and does not tie it to a forecast.
+    """
+    return claim.support_dependencies()
 
 
 def depends_on_edges(claim: Claim) -> tuple[str, ...]:
@@ -367,17 +378,23 @@ def describe_assumption(package: ViewPackage, claim: Claim) -> str:
     )
 
 
+def conclusion_or_forecast_reached(package: ViewPackage) -> set[str]:
+    """Return every claim a conclusion or a forecast reaches through graph_edges."""
+    conclusions = [c.id for c in package.claims.values() if c.kind == "conclusion"]
+    reached = reachable_claim_ids(package.claims, conclusions, graph_edges)
+    return reached | forecast_reached_claim_ids(package, graph_edges)
+
+
 def find_unused_evidence(package: ViewPackage) -> list[str]:
     """Return evidence claims that nothing in the view rests on, sorted by id.
 
-    Used means: reached from a conclusion or a forecast through depends_on or
-    answered_by, named by the base rate, or named as an assumption's reading.
-    An unused claim was read and recorded but cannot move any conclusion or
-    forecast, so a contradiction of it would change nothing.
+    Used means: reached from a conclusion or a forecast through depends_on,
+    answered_by or raised_by, named by the base rate, or named as an
+    assumption's reading. An unused claim was read and recorded but cannot
+    move any conclusion or forecast, so a contradiction of it would change
+    nothing.
     """
-    conclusions = [c.id for c in package.claims.values() if c.kind == "conclusion"]
-    used = reachable_claim_ids(package.claims, conclusions, graph_edges)
-    used |= forecast_reached_claim_ids(package, graph_edges)
+    used = conclusion_or_forecast_reached(package)
     if package.view is not None:
         used |= set(package.view.base_rate.claims)
     used |= {
@@ -399,7 +416,7 @@ def find_unused_evidence(package: ViewPackage) -> list[str]:
 _CLAIM_KIND_ORDER = ("conclusion", "assumption", "inference", "evidence")
 # A decimal probability such as 0.58 or .58; not 3.58, not 0.58.1.
 _DECIMAL_PROBABILITY = re.compile(r"(?<![\w.])0?\.\d+(?!\w|\.\d)")
-_FORECAST_WORDS = re.compile(r"\b(?:panel|forecast\w*)\b", re.IGNORECASE)
+_FORECAST_WORDS = re.compile(r"\b(?:panel|forecast\w*|pass\s+\d+)\b", re.IGNORECASE)
 _SENTENCE_END = re.compile(r"(?<=[.!?;])\s+")
 
 
@@ -427,7 +444,8 @@ def find_forecast_leaks(claims: Iterable[Claim]) -> list[ForecastLeak]:
     A claim or defeater never states the view's forecast probability or what
     the panel said (claims-and-defeaters.md). This flags each sentence of a
     non-evidence statement, or of any defeater's text or answer, that holds a
-    decimal probability and the word "panel" or "forecast". Evidence
+    decimal probability and the word "panel" or "forecast", or a pass number
+    such as "pass 2" (a probability the view held in an earlier pass). Evidence
     statements are left out: a source may publish its own forecast.
     """
     leaks: list[ForecastLeak] = []
@@ -478,7 +496,32 @@ def _describe_reading(claim: Claim) -> str:
     return f"{reading.value} (from {reading.claim})"
 
 
-def _format_brief_claim(claim: Claim) -> list[str]:
+def models_by_output(package: ViewPackage) -> dict[str, list[ModelEntry]]:
+    """Map each output claim id to the models/index.toml entries that compute it."""
+    found: dict[str, list[ModelEntry]] = {}
+    for entry in package.models or []:
+        for claim_id in entry.outputs:
+            found.setdefault(claim_id, []).append(entry)
+    return found
+
+
+def describe_model(entry: ModelEntry) -> str:
+    """Return the sentence saying a script computed a claim, with its premises."""
+    if not entry.premises:
+        return f"Computed by models/{entry.file}."
+    return (
+        f"Computed by models/{entry.file} under these premises set by judgment: "
+        + " ".join(entry.premises)
+    )
+
+
+def _format_brief_claim(claim: Claim, models: Sequence[ModelEntry]) -> list[str]:
+    """Format one claim for a forecaster, who has no tools to open a source.
+
+    An evidence claim leaves out its quote, the stake sentence when its source
+    has no stake (the header says so), and the answers of its answered
+    defeaters. Every other claim keeps all of its text.
+    """
     if claim.kind == "evidence" and claim.source and claim.clocks:
         stake = "yes" if claim.interested else "no"
         lines = [
@@ -488,9 +531,9 @@ def _format_brief_claim(claim: Claim) -> list[str]:
                 f"published {claim.clocks.published})"
             ),
             f"Statement: {claim.statement}",
-            f"Quote: {' '.join(claim.source.quote.split())}",
-            f"Source stake: {claim.source.stake}",
         ]
+        if claim.interested:
+            lines.append(f"Source stake: {claim.source.stake}")
     else:
         lines = [
             f"### {claim.id} ({claim.kind}; status {claim.status})",
@@ -504,9 +547,11 @@ def _format_brief_claim(claim: Claim) -> list[str]:
             )
         if claim.depends_on:
             lines.append(f"Rests on: {', '.join(claim.depends_on)}")
+    lines += [describe_model(entry) for entry in models]
     for defeater in claim.defeaters:
         line = f"- Defeater ({defeater.kind}, {defeater.status}): {defeater.text}"
-        if defeater.answer:
+        answer_cut = claim.kind == "evidence" and defeater.status == "answered"
+        if defeater.answer and not answer_cut:
             line += f" Answer: {defeater.answer}"
         lines.append(line)
     return [*lines, ""]
@@ -544,8 +589,9 @@ def build_forecaster_brief(
 
     The question and its rule, the base rate (or the line asking the
     forecaster for its own), and every claim the forecast reaches through
-    depends_on and answered_by, conclusions first, then assumptions,
-    inferences and evidence. It holds no probability from forecast-log.jsonl.
+    depends_on, answered_by and raised_by, conclusions first, then
+    assumptions, inferences and evidence, each output of a model with the
+    script and its premises. It holds no probability from forecast-log.jsonl.
     forecaster-brief.md is the instruction text that goes before it.
     """
     forecast = package.forecasts[forecast_id]
@@ -573,8 +619,9 @@ def build_forecaster_brief(
         ),
         "",
     ]
+    models = models_by_output(package)
     for claim in claims:
-        lines += _format_brief_claim(claim)
+        lines += _format_brief_claim(claim, models.get(claim.id, []))
     return ClaimText(
         "\n".join(lines),
         tuple(c.id for c in claims),
@@ -582,8 +629,9 @@ def build_forecaster_brief(
     )
 
 
-def _format_digest_claim(claim: Claim) -> list[str]:
+def _format_digest_claim(claim: Claim, models: Sequence[ModelEntry]) -> list[str]:
     lines = [f"- {claim.id}: {claim.statement}"]
+    lines += [f"  {describe_model(entry)}" for entry in models]
     if claim.kind == "assumption":
         lines.append(
             f"  Signpost: {claim.signpost}; trigger: {_describe_trigger(claim)}; "
@@ -602,12 +650,14 @@ def _format_digest_claim(claim: Claim) -> list[str]:
 def build_reader_digest(package: ViewPackage) -> ClaimText:
     """Build the claim list a source reader matches sources against.
 
-    Every claim's id and statement under a heading for its kind, each
-    assumption's signpost, trigger and latest reading, and the open defeaters
-    of the non-evidence claims, which a new source may answer. It holds no
-    probability from forecast-log.jsonl.
+    Every claim's id and statement under a heading for its kind, the script
+    and premises of each model output, each assumption's signpost, trigger
+    and latest reading, and the open defeaters of the non-evidence claims,
+    which a new source may answer. It holds no probability from
+    forecast-log.jsonl.
     """
     claims = _sorted_by_kind(package.claims.values())
+    models = models_by_output(package)
     view = package.view
     counts = ", ".join(
         f"{sum(1 for c in claims if c.kind == kind)} {kind}"
@@ -624,12 +674,79 @@ def build_reader_digest(package: ViewPackage) -> ClaimText:
         lines += ["", f"## {kind.capitalize()} claims", ""]
         for claim in claims:
             if claim.kind == kind:
-                lines += _format_digest_claim(claim)
+                lines += _format_digest_claim(claim, models.get(claim.id, []))
     return ClaimText(
         "\n".join(lines) + "\n",
         tuple(c.id for c in claims),
         tuple(find_forecast_leaks(claims)),
     )
+
+
+# ---------------------------------------------------------------------------
+# Re-check list: changed evidence that the view rests on, for a second reader.
+# ---------------------------------------------------------------------------
+
+
+def _quote_changed(claim: Claim, before: Claim) -> bool:
+    if claim.source is None or before.source is None:
+        return claim.source != before.source
+    return claim.source.quote != before.source.quote
+
+
+def find_recheck_claims(package: ViewPackage, baseline: ViewPackage) -> list[Claim]:
+    """Return the evidence claims a second reader checks in its source, by id.
+
+    A claim is listed when a conclusion or a forecast reaches it, and it is
+    new since the baseline or its statement or source quote differs from the
+    baseline's. The checker proves that a quote occurs and holds the
+    statement's numbers, not that the statement follows from the source.
+    """
+    listed: list[Claim] = []
+    for claim_id in sorted(conclusion_or_forecast_reached(package)):
+        claim = package.claims[claim_id]
+        if claim.kind != "evidence":
+            continue
+        before = baseline.claims.get(claim_id)
+        if (
+            before is None
+            or before.statement != claim.statement
+            or _quote_changed(claim, before)
+        ):
+            listed.append(claim)
+    return listed
+
+
+def build_recheck_list(package: ViewPackage, baseline: ViewPackage) -> ClaimText:
+    """Build the list for the re-check reader: id, statement, source and quote."""
+    claims = find_recheck_claims(package, baseline)
+    corpus_root = package.view.corpus_root if package.view else None
+    corpus = (
+        str((package.root / corpus_root).resolve())
+        if corpus_root is not None
+        else "nowhere: this package keeps every source in sources/"
+    )
+    lines = [
+        "# Evidence claims to re-check against their sources",
+        "",
+        (
+            f"{len(claims)} claims. A path that starts with sources/ is inside the "
+            f"package at {package.root.resolve()}; any other path is under {corpus}."
+        ),
+        "",
+    ]
+    for claim in claims:
+        source = claim.source
+        if source is None:
+            continue
+        lines += [
+            f"## {claim.id}",
+            "",
+            f"Statement: {claim.statement}",
+            f"Source: {source.path}, {source.location}",
+            f"Quote: {' '.join(source.quote.split())}",
+            "",
+        ]
+    return ClaimText("\n".join(lines), tuple(c.id for c in claims), ())
 
 
 # ---------------------------------------------------------------------------
@@ -654,6 +771,15 @@ def _cited_source_ids(package: ViewPackage) -> set[str]:
     return cited | {entry.id for entry in package.sources or []}
 
 
+def _first_read_source_ids(
+    package: ViewPackage, baseline: ViewPackage, pass_number: int
+) -> set[str]:
+    """Sources in this pass's reading-log lines that nothing before it names."""
+    earlier = {e.source for e in package.reading_log if e.pass_number < pass_number}
+    now = {e.source for e in package.reading_log if e.pass_number == pass_number}
+    return now - earlier - _cited_source_ids(baseline)
+
+
 def compute_pass_close(
     package: ViewPackage, baseline: ViewPackage, corrections: Sequence[str] = ()
 ) -> PassClose | None:
@@ -663,9 +789,10 @@ def compute_pass_close(
     statement the owner was told earlier that this pass found wrong; any
     makes interrupt true. None when no pass is pending (view.toml's pass
     already has its passes.jsonl line). new_sources holds the sources that a
-    claim cites or sources/index.toml lists now but not in the baseline; a
-    corpus source that bears on no claim leaves no trace, so the lead adds it
-    by hand.
+    claim cites or sources/index.toml lists now but not in the baseline, and
+    the sources in this pass's reading-log.jsonl lines that no earlier line,
+    baseline claim or baseline index entry names. A corpus source that a
+    reader read and that bears on no claim is found through the reading log.
     """
     interrupt = compute_interrupt(package, corrections)
     if interrupt is None or not interrupt.pending:
@@ -678,7 +805,10 @@ def compute_pass_close(
     return PassClose(
         pass_number=interrupt.pass_number,
         new_sources=tuple(
-            sorted(_cited_source_ids(package) - _cited_source_ids(baseline))
+            sorted(
+                (_cited_source_ids(package) - _cited_source_ids(baseline))
+                | _first_read_source_ids(package, baseline, interrupt.pass_number)
+            )
         ),
         changed_claims=tuple(sorted(changed)),
         fired_triggers=tuple(
@@ -692,8 +822,8 @@ def compute_pass_close(
 def _build_argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Show dependents, stale items, assumptions and the interrupt "
-        "decision of a view package; build forecaster briefs and reader digests; "
-        "compute the closing fields of a pass."
+        "decision of a view package; build forecaster briefs, reader digests and "
+        "the re-check list; compute the closing fields of a pass."
     )
     commands = parser.add_subparsers(dest="command", required=True)
     dependents_parser = commands.add_parser(
@@ -709,6 +839,17 @@ def _build_argument_parser() -> argparse.ArgumentParser:
         ("digest", "print every claim for source readers, with no probabilities"),
     ):
         commands.add_parser(name, help=help_text).add_argument("package", type=Path)
+    recheck_parser = commands.add_parser(
+        "recheck",
+        help="list new or changed evidence that a forecast or a conclusion reaches",
+    )
+    recheck_parser.add_argument("package", type=Path)
+    recheck_parser.add_argument(
+        "--baseline",
+        type=Path,
+        required=True,
+        help="a copy of the package from before the pass",
+    )
     brief_parser = commands.add_parser(
         "brief", help="print the forecaster brief material for one forecast"
     )
@@ -852,6 +993,10 @@ def main(argv: list[str] | None = None) -> int:
             return _run_brief(package, args.forecast_id, args.today)
         case "digest":
             _print_claim_text(build_reader_digest(package), "digest")
+            return 0
+        case "recheck":
+            recheck = build_recheck_list(package, load_view_package(args.baseline))
+            _print_claim_text(recheck, "recheck")
             return 0
         case "close":
             return _run_close(package, args.baseline, args.correction)

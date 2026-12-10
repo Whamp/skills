@@ -40,8 +40,9 @@ these to a claim in the digest:
 - answers one of its open defeaters;
 
 and also anything the lead asked for by name. A fact that only repeats what
-the view already holds is not an item. Name in `bears_on_no_claim` each
-source that bears on no claim.
+the view already holds is not an item. List every source you read in
+`sources_read`, with its `source_id`, including a source that bears on no
+claim; the pass records each one.
 
 Rules for an evidence item. The first three are checked by machine.
 
@@ -66,7 +67,9 @@ Rules for an evidence item. The first three are checked by machine.
 6. Defeaters are specific facts: a different unit, period or market
    segment, old data, a secondhand report, a selected sample, an origin
    shared with another source. Kinds are listed in
-   [claims and defeaters](claims-and-defeaters.md).
+   [claims and defeaters](claims-and-defeaters.md). When a claim in the
+   digest is the evidence for a doubt, name it in the defeater's
+   `raised_by`.
 7. `event` is the latest date the statement describes: `YYYY-MM-DD`,
    `YYYY-MM`, `YYYY` or `unknown`.
 8. A source no corpus holds yet: save its text as a file in the staged
@@ -78,7 +81,7 @@ Write one JSON object:
 ```json
 {
   "reader": "your name from the task",
-  "sources_read": [{"title": "", "path": "", "read": "whole", "skipped": "sections skipped and why"}],
+  "sources_read": [{"source_id": "the id each of its items uses", "title": "", "path": "", "read": "whole", "skipped": "sections skipped and why"}],
   "evidence": [{
     "id": "c-<prefix>-short-name",
     "statement": "One statement the source makes, with its own number, unit, scope and date.",
@@ -90,10 +93,9 @@ Write one JSON object:
     "location": "page, line, table or section",
     "quote": "the source's words",
     "event": "YYYY-MM-DD", "published": "YYYY-MM-DD", "retrieved": "YYYY-MM-DD",
-    "defeaters": [{"kind": "date", "text": "a specific reason the claim could be false or misused"}],
+    "defeaters": [{"kind": "date", "text": "a specific reason the claim could be false or misused", "raised_by": []}],
     "bears_on": [{"claim": "c-existing-id", "relation": "supports | contradicts | narrows | updates a reading", "why": "one sentence"}]
   }],
-  "bears_on_no_claim": ["title of each source that bears on no claim"],
   "staged_sources": [{"file": "name.txt", "id": "web:short-id", "title": "", "url": "", "published": "YYYY-MM-DD", "retrieved": "YYYY-MM-DD", "stake": ""}],
   "notes": "conflicts between sources, corrections, what you could not check"
 }
@@ -109,6 +111,23 @@ python3 <viewkit>/view_apply.py check <package> <your proposal file> --staged <s
 ## What you do with the proposals
 
 Run `view_apply.py check` on all of them, decide each item, and write the
-decisions file. `view_apply.py apply` then writes the package; it fails while
-any proposed item is neither accepted nor rejected. `view_apply.py --help`
-gives the decisions file's shape.
+decisions file. `view_apply.py apply` then writes the package and the
+reading log; it fails while any proposed item is neither accepted nor
+rejected. `view_apply.py --help` gives the decisions file's shape.
+
+## The re-check brief
+
+Give this to the reader who checks the output of `view_graph.py recheck`,
+word for word, followed by that output. The reader did not propose the
+claims it checks.
+
+You check evidence claims against their sources. Someone else wrote them.
+For each claim in the list, open its source at the location given and read
+the quote with the text around it. Report a fault when the statement says
+more than the source: a wider scope, the wrong party, a different unit or
+period, a dropped condition, or the opposite direction. Write nothing in the
+view package, and open none of its files that hold probabilities
+(`VIEW.md`, `forecast-log.jsonl`, `questions.toml`, `passes.jsonl`).
+Return a list with one entry per fault: the claim id, the fault, and the
+fix, which is the statement as the source supports it. Return an empty list
+when you find none.

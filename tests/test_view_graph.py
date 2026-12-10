@@ -13,6 +13,7 @@ from pathlib import Path
 from view_package_fixture import (
     advance_to_pass_two,
     append_jsonl,
+    append_to_file,
     load_viewkit_module,
     replace_in_file,
     write_valid_view_package,
@@ -335,10 +336,27 @@ class BriefAndDigestTests(GraphTestCase):
             [h.split()[1] for h in headings],
             ["c-k1", "c-a1", "c-i1", "c-e1", "c-e2", "c-e3"],
         )
-        self.assertIn("Quote: the rental index printed 3.57 dollars", output)
         self.assertIn("source has a stake: yes", output)
         self.assertIn("- Defeater (stake, open): The fund gains", output)
+        self.assertIn("Answer: Past booms show the same pattern.", output)
         self.assertRegex(errors, r"brief f-scenarios: 6 claims, \d+ bytes, 0 warnings")
+
+    def test_brief_leaves_out_evidence_text_a_forecaster_cannot_use(self) -> None:
+        # c-e1's source has no stake and its defeater is answered; c-e2's
+        # source has a stake.
+        append_to_file(
+            self.package,
+            "claims/c-e1.toml",
+            '\n[[defeater]]\nkind = "date"\ntext = "One print is old news."\n'
+            'status = "answered"\nanswer = "The survey is weekly."\n'
+            'answered_by = ["c-e3"]\nchanged_pass = 1\n',
+        )
+        _, output = run_graph_cli("brief", str(self.package), "f-scenarios")
+        self.assertNotIn("Quote:", output)
+        self.assertNotIn("Source stake: none known", output)
+        self.assertIn("Source stake: The fund owns datacenter assets.", output)
+        self.assertIn("- Defeater (date, answered): One print is old news.\n", output)
+        self.assertNotIn("The survey is weekly.", output)
 
     def test_brief_contains_no_logged_panel_probability(self) -> None:
         for forecast_id in ("f-scenarios", "f-binary"):
@@ -374,7 +392,9 @@ class BriefAndDigestTests(GraphTestCase):
         claim = package.claims["c-i1"]
         for statement, flagged in (
             ("The forecast panel put glut at 0.27.", True),
+            ("Split was 0.58 and shortage 0.24 in pass 2.", True),
             ("The forecast says rents hold.", False),
+            ("The claim was narrowed in pass 2.", False),
             ("Rents fell to 0.27 of their peak.", False),
             ("The index was 3.58 in the forecast window.", False),
         ):
@@ -403,6 +423,151 @@ class BriefAndDigestTests(GraphTestCase):
         for probability in self.LOGGED_PANEL_PROBABILITIES:
             self.assertNotIn(probability, output)
         self.assertIn("digest: 6 claims", errors)
+
+
+COUNTER_RAISED_BY_C_E2 = """
+[[defeater]]
+kind = "counter"
+text = "The fund's signed-load figure cuts the other way."
+status = "open"
+raised_by = ["c-e2"]
+changed_pass = 1
+"""
+
+
+class RaisedByTests(GraphTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        # c-e2 stops supporting c-i1 and becomes the evidence for a doubt on c-k1.
+        replace_in_file(
+            self.package,
+            "claims/c-i1.toml",
+            'depends_on = ["c-e1", "c-e2"]',
+            'depends_on = ["c-e1"]',
+        )
+        append_to_file(self.package, "claims/c-k1.toml", COUNTER_RAISED_BY_C_E2)
+
+    def test_a_counter_claim_is_reached_and_used(self) -> None:
+        self.assertEqual(run_graph_cli("unused", str(self.package)), (0, ""))
+        _, brief = run_graph_cli("brief", str(self.package), "f-scenarios")
+        self.assertIn("### c-e2 (evidence;", brief)
+        _, dependents = run_graph_cli("dependents", str(self.package), "c-e2")
+        self.assertEqual(
+            dependents.splitlines(), ["claim c-k1", "forecast f-scenarios"]
+        )
+
+    def test_a_changed_counter_claim_makes_its_claim_stale(self) -> None:
+        advance_to_pass_two(self.package, changed_claims=["c-e2"])
+        set_claim_passes(self.package, "c-e2", changed=2, derived=2)
+        self.assertEqual(self.stale_pairs(), {("claim", "c-k1", "c-e2")})
+
+
+MODEL_INDEX = """[[model]]
+file = "rent.py"
+inputs = ["c-e1"]
+premises = ["Rents stay at the index level for a year.", "No new supply arrives."]
+outputs = ["c-i1"]
+"""
+
+
+class ModelTests(GraphTestCase):
+    def write_models(self, index: str) -> None:
+        models = self.package / "models"
+        models.mkdir()
+        (models / "rent.py").write_text("print(3.57)\n", encoding="utf-8")
+        (models / "index.toml").write_text(index, encoding="utf-8")
+
+    def test_brief_and_digest_name_the_script_and_its_premises(self) -> None:
+        self.write_models(MODEL_INDEX)
+        computed = (
+            "Computed by models/rent.py under these premises set by judgment: "
+            "Rents stay at the index level for a year. No new supply arrives."
+        )
+        _, brief = run_graph_cli("brief", str(self.package), "f-scenarios")
+        self.assertIn(f"Rests on: c-e1, c-e2\n{computed}\n", brief)
+        _, digest = run_graph_cli("digest", str(self.package))
+        self.assertIn(f"rental prices.\n  {computed}\n", digest)
+
+    def test_a_model_without_premises_names_only_the_script(self) -> None:
+        self.write_models(MODEL_INDEX.replace("premises = [", "premises = []\n#"))
+        _, brief = run_graph_cli("brief", str(self.package), "f-scenarios")
+        self.assertIn("Rests on: c-e1, c-e2\nComputed by models/rent.py.\n", brief)
+
+    def test_a_model_output_goes_stale_when_an_input_changes(self) -> None:
+        self.write_models(MODEL_INDEX)
+        self.assertEqual(view_lint.lint_view_package_dir(self.package), [])
+        advance_to_pass_two(self.package, changed_claims=["c-e1"])
+        set_claim_passes(self.package, "c-e1", changed=2, derived=2)
+        self.assertIn(("claim", "c-i1", "c-e1"), self.stale_pairs())
+
+
+def add_evidence_claim(package: Path, claim_id: str, statement: str) -> None:
+    """Add an evidence claim: c-e1's source and quote with a new id and statement."""
+    (package / "claims" / f"{claim_id}.toml").write_text(
+        (package / "claims" / "c-e1.toml")
+        .read_text(encoding="utf-8")
+        .replace('id = "c-e1"', f'id = "{claim_id}"')
+        .replace(
+            'statement = "The GPU rental index stood at 3.57 dollars per hour."',
+            f'statement = "{statement}"',
+        ),
+        encoding="utf-8",
+    )
+
+
+class RecheckTests(unittest.TestCase):
+    def setUp(self) -> None:
+        tempdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tempdir.cleanup)
+        self.parent = Path(tempdir.name)
+        self.baseline = write_valid_view_package(self.parent, "baseline")
+        self.package = write_valid_view_package(self.parent, "base")
+        start_pass_two(self.package)
+
+    def recheck(self) -> tuple[int, str, str]:
+        return run_graph_cli_with_stderr(
+            "recheck", str(self.package), "--baseline", str(self.baseline)
+        )
+
+    def test_lists_new_or_reworded_evidence_that_the_view_rests_on(self) -> None:
+        # c-e4 is new and c-i1 rests on it; c-e5 is new and nothing reaches it;
+        # c-e1 is reworded; c-e2 and c-e3 are unchanged.
+        add_evidence_claim(self.package, "c-e4", "The index printed 3.57.")
+        add_evidence_claim(self.package, "c-e5", "The index printed 3.57 again.")
+        replace_in_file(
+            self.package,
+            "claims/c-i1.toml",
+            'depends_on = ["c-e1", "c-e2"]',
+            'depends_on = ["c-e1", "c-e2", "c-e4"]',
+        )
+        replace_in_file(self.package, "claims/c-e1.toml", "per hour.", "per hour now.")
+        code, output, errors = self.recheck()
+        self.assertEqual(code, 0)
+        headings = [line for line in output.splitlines() if line.startswith("## ")]
+        self.assertEqual(headings, ["## c-e1", "## c-e4"])
+        self.assertIn(
+            "## c-e4\n\nStatement: The index printed 3.57.\n"
+            "Source: reports/rental-survey.md, paragraph 2\n"
+            "Quote: the rental index printed 3.57 dollars per GPU-hour\n",
+            output,
+        )
+        self.assertIn("recheck: 2 claims", errors)
+
+    def test_a_changed_quote_alone_is_listed(self) -> None:
+        replace_in_file(
+            self.package,
+            "claims/c-e2.toml",
+            "quote = '''signed load of 205 GW'''",
+            "quote = '''count signed load of 205 GW'''",
+        )
+        _, output, errors = self.recheck()
+        self.assertIn("## c-e2\n", output)
+        self.assertIn("recheck: 1 claims", errors)
+
+    def test_an_unchanged_package_lists_nothing(self) -> None:
+        _, output, errors = self.recheck()
+        self.assertNotIn("## ", output)
+        self.assertIn("recheck: 0 claims", errors)
 
 
 class CloseTests(unittest.TestCase):
@@ -511,6 +676,33 @@ class CloseTests(unittest.TestCase):
         code, output, errors = self.close()
         self.assertEqual((code, output), (2, ""))
         self.assertIn("No pending pass", errors)
+
+    def test_close_counts_a_source_first_read_in_this_pass(self) -> None:
+        # Only corpus:unread-note is new: corpus:old-note has a pass-1 line,
+        # and a baseline claim cites corpus:rental-survey.
+        start_pass_two(self.package)
+        (self.package / "reading-log.jsonl").write_text("", encoding="utf-8")
+        lines = [
+            (1, "corpus:old-note"),
+            (2, "corpus:old-note"),
+            (2, "corpus:rental-survey"),
+            (2, "corpus:unread-note"),
+        ]
+        for number, source in lines:
+            append_jsonl(
+                self.package,
+                "reading-log.jsonl",
+                {
+                    "pass": number,
+                    "source": source,
+                    "reader": "r1",
+                    "scope": "whole",
+                    "claims": 0,
+                },
+            )
+        code, output, _ = self.close()
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output)["new_sources"], ["corpus:unread-note"])
 
 
 if __name__ == "__main__":

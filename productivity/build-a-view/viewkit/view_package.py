@@ -1,8 +1,9 @@
 """Load a view package directory into typed records.
 
 A view package holds one reasoned view in plain-text files: view.toml, VIEW.md,
-claims/<id>.toml, forecasts.toml, forecast-log.jsonl, questions.toml, passes.jsonl
-and sources/index.toml. The format is specified in references/package-format.md.
+claims/<id>.toml, forecasts.toml, forecast-log.jsonl, questions.toml, passes.jsonl,
+sources/index.toml, and the optional models/index.toml and reading-log.jsonl.
+The format is specified in references/package-format.md.
 
 Loading never raises on bad input. A missing file, a parse error or a field with
 the wrong type becomes a LintFinding that the checker (view_lint.py) reports.
@@ -16,7 +17,7 @@ import datetime
 import json
 import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 
@@ -31,6 +32,9 @@ QUESTIONS_FILE = "questions.toml"
 PASSES_FILE = "passes.jsonl"
 SOURCES_DIR = "sources"
 SOURCES_INDEX_FILE = "sources/index.toml"
+MODELS_DIR = "models"
+MODELS_INDEX_FILE = "models/index.toml"
+READING_LOG_FILE = "reading-log.jsonl"
 
 # Probability as written in forecast-log.jsonl: a number for a binary forecast,
 # a table of outcome -> probability for a categorical one, None when malformed.
@@ -217,6 +221,7 @@ CLAIM_FIELDS: tuple[FieldSpec, ...] = (
                 FieldType.TEXT_LIST,
                 required=required_when_field_is("status", "answered"),
             ),
+            FieldSpec("raised_by", FieldType.TEXT_LIST, required=optional_field),
             FieldSpec("changed_pass", FieldType.INTEGER),
         ),
     ),
@@ -308,6 +313,7 @@ FORECAST_LOG_FIELDS: tuple[FieldSpec, ...] = (
         "runs", FieldType.LIST, required=required_when_field_is("basis", "panel")
     ),
     FieldSpec("reason", FieldType.TEXT),
+    FieldSpec("seats", FieldType.NONEMPTY_TEXT_LIST, required=optional_field),
 )
 
 QUESTION_FIELDS: tuple[FieldSpec, ...] = (
@@ -362,6 +368,21 @@ SOURCE_INDEX_FIELDS: tuple[FieldSpec, ...] = (
     FieldSpec("sha256", FieldType.TEXT),
     FieldSpec("stake", FieldType.TEXT),
     FieldSpec("first_pass", FieldType.INTEGER),
+)
+
+MODEL_FIELDS: tuple[FieldSpec, ...] = (
+    FieldSpec("file", FieldType.TEXT),
+    FieldSpec("inputs", FieldType.TEXT_LIST),
+    FieldSpec("premises", FieldType.TEXT_LIST),
+    FieldSpec("outputs", FieldType.TEXT_LIST),
+)
+
+READING_LOG_FIELDS: tuple[FieldSpec, ...] = (
+    FieldSpec("pass", FieldType.INTEGER),
+    FieldSpec("source", FieldType.TEXT),
+    FieldSpec("reader", FieldType.TEXT),
+    FieldSpec("scope", FieldType.TEXT),
+    FieldSpec("claims", FieldType.INTEGER),
 )
 
 
@@ -605,6 +626,9 @@ class Defeater:
     status: str
     answer: str
     answered_by: tuple[str, ...]  # claims that answer it; graph dependencies
+    # Claims that carry the evidence for the doubt. Graph dependencies, but not
+    # premises: a broken one does not break the claim it doubts.
+    raised_by: tuple[str, ...]
     changed_pass: int
 
 
@@ -651,7 +675,17 @@ class Claim:
     reading: AssumptionReading | None
 
     def graph_dependencies(self) -> tuple[str, ...]:
-        """Return depends_on plus every defeater's answered_by, without repeats."""
+        """Return depends_on and every defeater's answered_by and raised_by, once each."""
+        found = list(self.support_dependencies())
+        for defeater in self.defeaters:
+            found += [c for c in defeater.raised_by if c not in found]
+        return tuple(found)
+
+    def support_dependencies(self) -> tuple[str, ...]:
+        """Return depends_on plus every defeater's answered_by, without repeats.
+
+        These are the claims this one needs; raised_by claims are left out.
+        """
         found = list(self.depends_on)
         for defeater in self.defeaters:
             found += [c for c in defeater.answered_by if c not in found]
@@ -687,6 +721,7 @@ class ForecastLogEntry:
     p: LogProbability
     runs: tuple[LogProbability, ...]
     reason: str
+    seats: tuple[str, ...] | None = None  # the model seat of each run, when named
 
 
 @dataclass(frozen=True)
@@ -750,6 +785,28 @@ class SourceIndexEntry:
     first_pass: int
 
 
+@dataclass(frozen=True)
+class ModelEntry:
+    """One [[model]] in models/index.toml: a script and the claims it links."""
+
+    file: str  # file name inside models/
+    inputs: tuple[str, ...]  # claims whose values the script reads
+    premises: tuple[str, ...]  # values or links the script sets by judgment
+    outputs: tuple[str, ...]  # claims whose statements carry the script's results
+
+
+@dataclass(frozen=True)
+class ReadingLogEntry:
+    """One line of reading-log.jsonl: one source that one pass read."""
+
+    file: str  # "reading-log.jsonl:<line>"
+    pass_number: int
+    source: str
+    reader: str
+    scope: str
+    claims: int  # accepted evidence items from the source in that pass
+
+
 @dataclass
 class ViewPackage:
     """A loaded view package; records that failed to parse are left out."""
@@ -764,6 +821,8 @@ class ViewPackage:
     sources: list[SourceIndexEntry] | None  # None when the package has no sources/
     view_markdown: str | None
     load_findings: list[LintFinding]
+    models: list[ModelEntry] | None = None  # None when the package has no models/
+    reading_log: list[ReadingLogEntry] = field(default_factory=list)
 
     def latest_log_entry(self, forecast_id: str) -> ForecastLogEntry | None:
         """Return the last forecast-log.jsonl line for a forecast, or None."""
@@ -967,6 +1026,7 @@ def _build_defeater(record: Mapping[str, object]) -> Defeater:
         status=_text(record, "status"),
         answer=_text(record, "answer"),
         answered_by=_text_list(record, "answered_by"),
+        raised_by=_text_list(record, "raised_by"),
         changed_pass=_integer(record, "changed_pass"),
     )
 
@@ -1061,6 +1121,7 @@ def _build_forecast(record: Mapping[str, object]) -> Forecast:
 
 def _build_log_entry(file: str, record: Mapping[str, object]) -> ForecastLogEntry:
     runs = record.get("runs")
+    seats = record.get("seats")
     return ForecastLogEntry(
         file=file,
         forecast=_text(record, "forecast"),
@@ -1072,6 +1133,7 @@ def _build_log_entry(file: str, record: Mapping[str, object]) -> ForecastLogEntr
         if isinstance(runs, list)
         else (),
         reason=_text(record, "reason"),
+        seats=_text_list(record, "seats") if isinstance(seats, list) else None,
     )
 
 
@@ -1188,8 +1250,12 @@ def _load_table_list(
     table_name: str,
     fields: Sequence[FieldSpec],
     findings: list[LintFinding],
+    name_key: str = "id",
 ) -> list[Mapping[str, object]]:
-    """Read a TOML file holding one array of tables and validate every item."""
+    """Read a TOML file holding one array of tables and validate every item.
+
+    'name_key' is the field that names an item in messages.
+    """
     record = _read_toml(root, relative, findings)
     if record is None:
         return []
@@ -1198,7 +1264,7 @@ def _load_table_list(
     )
     items = _table_list(record, table_name)
     for item in items:
-        subject = f"{table_name} {_text(item, 'id')!r}"
+        subject = f"{table_name} {_text(item, name_key)!r}"
         findings += validate_record_fields(item, fields, relative, subject)
     return items
 
@@ -1274,6 +1340,52 @@ def _load_sources(
     return entries
 
 
+def _load_models(root: Path, findings: list[LintFinding]) -> list[ModelEntry] | None:
+    """Read models/index.toml; None without models/, [] when the index is absent.
+
+    An absent index is not a load error: the models/ lint rule then reports
+    each script in models/ as having no entry.
+    """
+    if not (root / MODELS_DIR).is_dir():
+        return None
+    if not (root / MODELS_INDEX_FILE).is_file():
+        return []
+    items = _load_table_list(
+        root, MODELS_INDEX_FILE, "model", MODEL_FIELDS, findings, name_key="file"
+    )
+    return [
+        ModelEntry(
+            file=_text(item, "file"),
+            inputs=_text_list(item, "inputs"),
+            premises=_text_list(item, "premises"),
+            outputs=_text_list(item, "outputs"),
+        )
+        for item in items
+    ]
+
+
+def _load_reading_log(root: Path, findings: list[LintFinding]) -> list[ReadingLogEntry]:
+    """Read reading-log.jsonl, an optional file; [] when it is absent."""
+    if not (root / READING_LOG_FILE).is_file():
+        return []
+    entries: list[ReadingLogEntry] = []
+    for location, record in _read_jsonl(root, READING_LOG_FILE, findings):
+        findings += validate_record_fields(
+            record, READING_LOG_FIELDS, location, "reading-log line"
+        )
+        entries.append(
+            ReadingLogEntry(
+                file=location,
+                pass_number=_integer(record, "pass"),
+                source=_text(record, "source"),
+                reader=_text(record, "reader"),
+                scope=_text(record, "scope"),
+                claims=_integer(record, "claims"),
+            )
+        )
+    return entries
+
+
 def _load_view_markdown(root: Path, findings: list[LintFinding]) -> str | None:
     path = root / VIEW_MARKDOWN_FILE
     if not path.is_file():
@@ -1296,4 +1408,6 @@ def load_view_package(root: Path) -> ViewPackage:
         sources=_load_sources(root, findings),
         view_markdown=_load_view_markdown(root, findings),
         load_findings=findings,
+        models=_load_models(root, findings),
+        reading_log=_load_reading_log(root, findings),
     )

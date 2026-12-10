@@ -11,7 +11,10 @@ runs by the normalized geometric mean. Each line of runs.jsonl is one run: a
 number, an object of outcome -> probability, or an object holding that value
 under "p" (at the top or under "parsed"). Lines with "ok": false are skipped
 and counted. With --forecast it prints a complete forecast-log.jsonl panel
-line for the pass in view.toml, ready to append.
+line for the pass in view.toml, ready to append. When every usable line
+names its model in a non-empty string "seat", the line also carries "seats",
+one per run in the order of runs. A file where only some usable lines name a
+seat is refused.
 
 Each resolved forecast is scored with the last forecast-log.jsonl entry dated
 strictly before its resolved_on. Binary: (p - outcome)^2 with yes = 1, no = 0.
@@ -186,6 +189,7 @@ class PanelRuns:
 
     runs: tuple[float | dict[str, float], ...]
     skipped: int  # lines with "ok": false
+    seats: tuple[str, ...] | None = None  # None unless every usable run names one
 
 
 def _run_value(record: object) -> object:
@@ -201,6 +205,8 @@ def _run_value(record: object) -> object:
 def read_panel_runs(text: str) -> PanelRuns:
     """Read runs.jsonl text; raise PanelRunsError naming the first bad line."""
     runs: list[float | dict[str, float]] = []
+    seats: list[str | None] = []
+    numbers: list[int] = []
     skipped = 0
     for number, line in enumerate(text.splitlines(), start=1):
         if not line.strip():
@@ -219,7 +225,17 @@ def read_panel_runs(text: str) -> PanelRuns:
                 'outcome -> probability, or put it under "p"'
             )
         runs.append(run)
-    return PanelRuns(tuple(runs), skipped)
+        seat = record.get("seat") if isinstance(record, dict) else None
+        seats.append(seat if isinstance(seat, str) and seat.strip() else None)
+        numbers.append(number)
+    named = [seat for seat in seats if seat is not None]
+    if named and len(named) != len(runs):
+        unnamed = next(n for n, seat in zip(numbers, seats) if seat is None)
+        raise PanelRunsError(
+            f"line {unnamed} names no seat, but other runs do; give every run a "
+            "seat, or none"
+        )
+    return PanelRuns(tuple(runs), skipped, tuple(named) if named else None)
 
 
 def pool_panel_runs(
@@ -251,12 +267,13 @@ def build_panel_log_line(
     runs: Sequence[float | dict[str, float]],
     date: str,
     reason: str,
+    seats: Sequence[str] | None = None,
 ) -> dict[str, object]:
     """Build one forecast-log.jsonl panel line; raise PanelRunsError if invalid.
 
-    The line carries view.toml's pass. It must pass the checker's own panel
-    rule (check_panel_entry): enough runs, each valid for the forecast, and p
-    equal to their pool.
+    The line carries view.toml's pass, and 'seats' when given. It must pass
+    the checker's own panel rule (check_panel_entry): enough runs, each valid
+    for the forecast, one seat per run, and p equal to their pool.
     """
     forecast = package.forecasts.get(forecast_id)
     if forecast is None or package.view is None:
@@ -272,6 +289,7 @@ def build_panel_log_line(
         "pass": package.view.pass_number,
         "basis": "panel",
         "runs": list(runs),
+        **({"seats": list(seats)} if seats is not None else {}),
         "p": pooled,
         "reason": reason,
     }
@@ -284,6 +302,7 @@ def build_panel_log_line(
         p=pooled,
         runs=tuple(runs),
         reason=reason,
+        seats=tuple(seats) if seats is not None else None,
     )
     problems = check_panel_entry(entry, forecast)
     if problems:
@@ -368,6 +387,7 @@ def _run_pool(args: argparse.Namespace) -> int:
                 panel.runs,
                 args.date.isoformat(),
                 args.reason or "",
+                panel.seats,
             )
             print(json.dumps(line))
     except (OSError, UnicodeDecodeError, PanelRunsError) as error:

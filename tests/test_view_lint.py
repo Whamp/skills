@@ -176,6 +176,63 @@ def add_source_to_inference(package: Path) -> None:
     )
 
 
+MODEL_FILE = "rent.py"
+MODEL_INDEX = f"""[[model]]
+file = "{MODEL_FILE}"
+inputs = ["c-e1"]
+premises = ["Rents stay at the index level for a year."]
+outputs = ["c-i1"]
+"""
+
+
+def write_models(
+    index: str | None = MODEL_INDEX, files: tuple[str, ...] = (MODEL_FILE,)
+) -> Mutation:
+    """Mutation: add models/ with these script files and this index."""
+
+    def apply(package: Path) -> None:
+        models = package / "models"
+        models.mkdir()
+        for name in files:
+            (models / name).write_text("print(3.57)\n", encoding="utf-8")
+        if index is not None:
+            (models / "index.toml").write_text(index, encoding="utf-8")
+
+    return apply
+
+
+def reading_log_line(**fields: object) -> dict[str, object]:
+    """Return one valid reading-log.jsonl line with some fields replaced."""
+    return {
+        "pass": 1,
+        "source": "corpus:rental-survey",
+        "reader": "r1",
+        "scope": "whole",
+        "claims": 1,
+        **fields,
+    }
+
+
+def write_reading_log(*lines: dict[str, object]) -> Mutation:
+    """Mutation: write reading-log.jsonl with these lines."""
+
+    def apply(package: Path) -> None:
+        text = "".join(json.dumps(line) + "\n" for line in lines)
+        (package / "reading-log.jsonl").write_text(text, encoding="utf-8")
+
+    return apply
+
+
+def counter_raised_by(claim_ids: str) -> Mutation:
+    """Mutation: give c-k1 an open counter defeater raised by these claims."""
+    return lambda package: append_to_file(
+        package,
+        "claims/c-k1.toml",
+        '\n[[defeater]]\nkind = "counter"\ntext = "Other evidence cuts the other '
+        f'way."\nstatus = "open"\nraised_by = {claim_ids}\nchanged_pass = 1\n',
+    )
+
+
 RULE_MUTATIONS: dict[str, RuleMutation] = {
     # Files and fields.
     "file-missing": RuleMutation(delete_file("questions.toml"), "questions.toml"),
@@ -497,6 +554,9 @@ RULE_MUTATIONS: dict[str, RuleMutation] = {
     "panel-mean-mismatch": RuleMutation(
         set_log_field(3, "p", 0.70), "forecast-log.jsonl:3"
     ),
+    "panel-seats-mismatch": RuleMutation(
+        set_log_field(3, "seats", ["seat-a", "seat-b"]), "forecast-log.jsonl:3"
+    ),
     # questions.toml.
     "question-scenario-unknown": RuleMutation(
         replace("questions.toml", 'scenario = "glut"', 'scenario = "boom"'),
@@ -587,6 +647,32 @@ RULE_MUTATIONS: dict[str, RuleMutation] = {
     ),
     "view-md-too-long": RuleMutation(
         lambda p: append_to_file(p, "VIEW.md", "word " * 900), "VIEW.md"
+    ),
+    # models/ and reading-log.jsonl.
+    "model-unindexed": RuleMutation(
+        write_models(files=(MODEL_FILE, "extra.py")), "models/extra.py"
+    ),
+    "model-file-missing": RuleMutation(write_models(files=()), "models/index.toml"),
+    "model-claim-unknown": RuleMutation(
+        write_models(MODEL_INDEX.replace('inputs = ["c-e1"]', 'inputs = ["c-x"]')),
+        "models/index.toml",
+    ),
+    "model-no-output": RuleMutation(
+        write_models(MODEL_INDEX.replace('outputs = ["c-i1"]', "outputs = []")),
+        "models/index.toml",
+    ),
+    "model-output-kind": RuleMutation(
+        write_models(MODEL_INDEX.replace('outputs = ["c-i1"]', 'outputs = ["c-e2"]')),
+        "models/index.toml",
+    ),
+    # c-k1 reaches c-e1 only through c-i1, so a change to c-e1 would not make
+    # it stale unless re-deriving c-i1 changed c-i1.
+    "model-output-not-dependent": RuleMutation(
+        write_models(MODEL_INDEX.replace('outputs = ["c-i1"]', 'outputs = ["c-k1"]')),
+        "models/index.toml",
+    ),
+    "reading-log-line-invalid": RuleMutation(
+        write_reading_log(reading_log_line(source=" ")), "reading-log.jsonl:1"
     ),
 }
 
@@ -717,6 +803,26 @@ SECONDARY_MUTATIONS: list[tuple[str, RuleMutation]] = [
     (
         "history-rewritten",
         RuleMutation(drop_forecast_log_line(3), "forecast-log.jsonl:3"),
+    ),
+    (
+        "reading-log-line-invalid",
+        RuleMutation(
+            write_reading_log(reading_log_line(claims=-1)), "reading-log.jsonl:1"
+        ),
+    ),
+    (
+        "pass-in-future",
+        RuleMutation(
+            write_reading_log(reading_log_line(**{"pass": 2})), "reading-log.jsonl:1"
+        ),
+    ),
+    (
+        "dependency-unknown",
+        RuleMutation(counter_raised_by('["c-missing"]'), "claims/c-k1.toml"),
+    ),
+    (
+        "dependency-cycle",
+        RuleMutation(counter_raised_by('["c-k1"]'), "claims/c-k1.toml"),
     ),
 ]
 
@@ -995,6 +1101,93 @@ class RuleBoundaryTests(ViewPackageTestCase):
         edit_jsonl_line(self.package, "forecast-log.jsonl", 3, five_runs)
         set_log_field(3, "p", 0.697)(self.package)
         self.assertEqual(self.lint(with_baseline=False), [])
+
+
+class OptionalRecordTests(ViewPackageTestCase):
+    """models/, raised_by, reading-log.jsonl and seats, each used correctly."""
+
+    def test_a_model_index_that_describes_every_script_lints_clean(self) -> None:
+        write_models()(self.package)
+        (self.package / "models" / "README.md").write_text("Notes.\n")
+        (self.package / "models" / "report.md").write_text("Results.\n")
+        self.assertEqual(self.lint(), [])
+
+    def test_an_input_may_feed_only_one_of_a_scripts_outputs(self) -> None:
+        # c-k1 does not depend on c-e1; c-i1 does.
+        index = MODEL_INDEX.replace('outputs = ["c-i1"]', 'outputs = ["c-i1", "c-k1"]')
+        write_models(index)(self.package)
+        self.assertEqual(self.lint(), [])
+
+    def test_without_an_index_each_script_is_reported_once(self) -> None:
+        write_models(index=None, files=(MODEL_FILE, "other.py"))(self.package)
+        self.assertEqual(
+            self.lint(),
+            [
+                ("model-unindexed", "models/other.py"),
+                ("model-unindexed", "models/rent.py"),
+            ],
+        )
+
+    def test_a_broken_counter_claim_does_not_break_the_claim_it_doubts(self) -> None:
+        # c-e2 then supports nothing; it only raises a doubt on c-k1.
+        replace_in_file(
+            self.package,
+            "claims/c-i1.toml",
+            'depends_on = ["c-e1", "c-e2"]',
+            'depends_on = ["c-e1"]',
+        )
+        counter_raised_by('["c-e2"]')(self.package)
+        replace_in_file(
+            self.package, "claims/c-e2.toml", 'status = "holds"', 'status = "broken"'
+        )
+        self.assertEqual(self.lint(with_baseline=False), [])
+
+    def test_a_counter_claim_does_not_ground_a_conclusion(self) -> None:
+        contest_unconclusively(self.package)
+        counter_raised_by('["c-e2"]')(self.package)
+        self.assertIn(
+            ("conclusion-unsupported", "claims/c-k1.toml"),
+            self.lint(with_baseline=False),
+        )
+
+    def test_a_conclusion_that_only_raises_a_doubt_needs_its_own_forecast(
+        self,
+    ) -> None:
+        # c-k2 copies c-k1; no forecast lists it, and c-k1 only names it as
+        # the evidence for a doubt.
+        text = (self.package / "claims" / "c-k1.toml").read_text(encoding="utf-8")
+        (self.package / "claims" / "c-k2.toml").write_text(
+            text.replace('id = "c-k1"', 'id = "c-k2"'), encoding="utf-8"
+        )
+        counter_raised_by('["c-k2"]')(self.package)
+        self.assertIn(
+            ("conclusion-unforecast", "claims/c-k2.toml"),
+            self.lint(with_baseline=False),
+        )
+
+    def test_a_script_with_two_index_entries_is_reported(self) -> None:
+        write_models(MODEL_INDEX + MODEL_INDEX)(self.package)
+        self.assertIn(("model-unindexed", f"models/{MODEL_FILE}"), self.lint())
+
+    def test_reading_log_lines_and_seats_lint_clean(self) -> None:
+        write_reading_log(reading_log_line(), reading_log_line(claims=0))(self.package)
+        set_log_field(3, "seats", ["opus", "opus", "gpt", "gpt", "kimi", "kimi"])(
+            self.package
+        )
+        self.assertEqual(self.lint(with_baseline=False), [])
+
+    def test_a_pass_appends_to_the_baselines_reading_log(self) -> None:
+        write_reading_log(reading_log_line())(self.baseline)
+        advance_to_pass_two(self.package)
+        write_reading_log(
+            reading_log_line(), reading_log_line(**{"pass": 2, "claims": 0})
+        )(self.package)
+        self.assertEqual(self.lint(), [])
+
+    def test_a_rewritten_reading_log_line_is_reported(self) -> None:
+        write_reading_log(reading_log_line())(self.baseline)
+        write_reading_log(reading_log_line(claims=2))(self.package)
+        self.assertIn(("history-rewritten", "reading-log.jsonl:1"), self.lint())
 
 
 CORRECTION = "VIEW.md said vacancy was 3.1%; the survey it cited says 3.6%."

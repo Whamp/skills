@@ -17,7 +17,7 @@ reads one page, and the agent that runs `maintain-a-view` months later.
 The measured evidence behind this method: scored probabilities, base rates and
 combining independent forecasters improve accuracy. Structure by itself does
 not. So the structure here exists to make the view checkable and updatable, and
-the numbers come from a base rate and an independent panel.
+the numbers come from a base rate and a panel of forecaster runs.
 
 Read [the package format](viewkit/package-format.md) before you start. It
 is the contract. The **checker** (`viewkit/view_lint.py`) enforces it.
@@ -85,7 +85,10 @@ reports no quote, number or source error.
 Write the inferences, assumptions and conclusions that connect the evidence to
 the decision, each with its defeaters
 ([claims and defeaters](viewkit/claims-and-defeaters.md),
-[assumptions and signposts](viewkit/assumptions-and-questions.md)).
+[assumptions and signposts](viewkit/assumptions-and-questions.md)). When a
+script does the arithmetic, record it in `models/index.toml` with each value
+it sets by judgment as a premise, and state its result "under the model's
+premises", never as a finding.
 
 Then run one **adversary**: an agent that receives the raw sources and the
 claim files, without your notes or any probabilities, and does a short
@@ -99,7 +102,7 @@ assumption has a signpost and trigger, every adversary finding is recorded,
 `view_graph.py unused` lists no claim that cuts against a conclusion, and the
 checker reports no claim or graph error.
 
-## 6. Forecast with an independent panel
+## 6. Forecast with a panel
 
 - Register a binary forecast for each event that a trigger or an open question
   will need. Register them now: the wait for resolution is the one step that
@@ -156,4 +159,6 @@ the independent reading's findings are fixed or listed.
 
 Tell the owner, in this order: the view in three sentences, the probabilities
 next to the prior, what would change it, the named gaps, and what only the
-owner can supply. Point to `maintain-a-view` for keeping it true.
+owner can supply. Point to `maintain-a-view` for keeping it true. Here and in
+any later answer, each figure from the package carries its claim id, and a
+figure that no claim holds is labelled "unchecked".

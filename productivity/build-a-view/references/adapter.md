@@ -16,8 +16,8 @@ An adapter states:
   `evidence_horizon`.
 - **Data**: the stores that resolve forecasts and take signpost readings, and
   how to read them as of a past date.
-- **Panel**: the command that runs independent forecasters, if the project has
-  one.
+- **Panel**: the command that runs the forecasters, if the project has one,
+  and the panel seats: the model that each run uses.
 - **Reader model**: the model that source readers run on by default. A pass
   names it for each reader; a reader never just inherits the lead's model.
 - **Working folder**: where a pass keeps its working files (reader proposals,
@@ -26,4 +26,7 @@ An adapter states:
 - **Rules**: what a view may and may not say or do in this project (for
   example "a view is a judgment, never an instrument recommendation"), what
   must not be copied into the repository, and how changes are committed.
+  Include this rule, so that it also covers answers given between passes: in
+  a report or an answer to the owner, each figure from the package carries
+  its claim id, and a figure that no claim holds is labelled "unchecked".
 - **Gaps**: sources known to be out of reach, so each view names them.

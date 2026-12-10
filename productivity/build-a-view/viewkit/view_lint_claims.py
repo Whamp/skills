@@ -19,6 +19,7 @@ from view_graph import (
     is_claim_changed,
     reachable_claim_ids,
     reading_meets_trigger,
+    support_edges,
 )
 from view_package import (
     SOURCES_DIR,
@@ -347,12 +348,16 @@ def check_defeaters(package: ViewPackage) -> list[LintFinding]:
 
 
 def check_claim_status(package: ViewPackage) -> list[LintFinding]:
-    """A claim that holds has no broken dependency."""
+    """A claim that holds has no broken dependency.
+
+    raised_by claims are left out: a broken counter-claim does not break the
+    claim it doubts.
+    """
     findings: list[LintFinding] = []
     for claim in package.claims.values():
         if claim.status != "holds":
             continue
-        for dependency_id in graph_edges(claim):
+        for dependency_id in claim.support_dependencies():
             dependency = package.claims.get(dependency_id)
             if dependency is not None and dependency.status == "broken":
                 findings.append(
@@ -498,8 +503,9 @@ def check_claim_graph(package: ViewPackage) -> list[LintFinding]:
                     LintFinding(
                         "dependency-unknown",
                         claim.file,
-                        f"depends_on or answered_by names {dependency_id!r}, which "
-                        "is not a claim; fix the id or add the claim.",
+                        f"depends_on, answered_by or raised_by names "
+                        f"{dependency_id!r}, which is not a claim; fix the id or "
+                        "add the claim.",
                     )
                 )
     for forecast in package.forecasts.values():
@@ -526,11 +532,11 @@ def check_claim_graph(package: ViewPackage) -> list[LintFinding]:
         for forecast in package.forecasts.values()
         for claim_id in forecast.depends_on
     }
-    forecast_reached |= reachable_claim_ids(claims, forecast_reached, graph_edges)
+    forecast_reached |= reachable_claim_ids(claims, forecast_reached, support_edges)
     for claim in claims.values():
         if claim.kind != "conclusion":
             continue
-        supported = reachable_claim_ids(claims, [claim.id], graph_edges)
+        supported = reachable_claim_ids(claims, [claim.id], support_edges)
         if not any(claims[c].kind == "evidence" for c in supported):
             findings.append(
                 LintFinding(
