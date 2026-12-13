@@ -38,6 +38,7 @@ Use `--global` for a user-level installation or the installer's `--agent` option
 - [`pr-description`](engineering/pr-description/) — writes short human-facing PR openers with model-attributed details-summary bodies.
 - [`property-based-testing`](engineering/property-based-testing/) — designs, reviews, and operates counterexample-searching tests for broad domains, independent oracles, stateful APIs, and concurrent schedules.
 - [`repo-cleanup`](engineering/repo-cleanup/) — audits and safely removes obsolete worktrees, temporary artifacts, and inactive development databases.
+- [`simplify-pass`](engineering/simplify-pass/) — user-only review of all your work on a task to simplify it, share code, remove dead code and leftovers, and redo shortcuts properly.
 - [`testing`](engineering/testing/) — selects discriminating test evidence and routes browser, boundary, language, property, fuzzing, and maintenance branches.
 
 ### Productivity
