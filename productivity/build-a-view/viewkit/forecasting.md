@@ -1,7 +1,7 @@
 # Forecasting in a view
 
 How to write forecasts that can be scored, start them from a base rate, and
-combine several forecaster runs. Field names follow
+record an analyst judgment or combine forecaster runs. Field names follow
 [package-format.md](package-format.md).
 
 ## Write a question that resolves
@@ -56,14 +56,35 @@ a capex fall or a vacancy level by a date. Say how the class outcome maps onto
 the rule's measure and date, and lower the prior for a rule that is narrower
 or earlier than the class outcome.
 
-A binary forecast gets a base rate too when its history can be counted (for
-example how often the series moved that far in past windows of the same
-length). When no class can be counted, tell the forecasters so; each one then
-states its own base rate first.
+A binary forecast gets a base rate too when its history can be counted, such
+as how often a series moved that far in past windows of the same length.
+When no class can be counted, say so in the analyst's reason or the panel's
+brief and state the judgment used as the starting point.
 
 A small or loosely matched reference class is still worth more than none. Say
 how many cases it has, and add a defeater of kind `selection` or `segment` to
 the base-rate claim when the match is loose.
+
+## Choose the basis for the judgment
+
+Use a panel for a scenario forecast when it is new or when a load-bearing
+premise changes its statement or status. For a binary forecast, use an explicit analyst
+judgment by default. Use a binary panel when independent estimates would
+address a genuine uncertainty, or when the adapter requires one.
+
+An analyst entry has `"basis": "analyst"`, a scalar `p` in [0, 1], and a
+substantive `reason`. Explain the starting rate, the decisive evidence or model
+premises, how they change the estimate, and what uncertainty remains. Name
+relevant claims and model outputs. State judgment as judgment. An analyst
+entry has neither `runs` nor `seats`, even empty lists. It is never used for a
+categorical forecast. The checker tests the probability, the basis and a
+non-empty reason; source verification must assess the reason's substance.
+
+When a pass merely updates a supporting figure or a defeater, append an
+`update` with unchanged odds and explain why. A resolved question may instead
+supply its stated conditional probability. Other probability moves need a new
+explicit judgment, using `analyst` for a binary forecast or a panel. Preserve
+all earlier entries and their original bases, runs, seats and reasons.
 
 ## Run a panel of forecaster runs
 

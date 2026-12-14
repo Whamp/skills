@@ -16,9 +16,9 @@ only when something that matters changed.
 The package format is the contract. `view.toml` names the `viewkit`
 directory, which holds the checker and the documents. Read
 `package-format.md` there before your first pass. Its neighbours
-(`claims-and-defeaters.md`, `assumptions-and-questions.md`, `forecasting.md`,
-`forecaster-brief.md`, `reader-brief.md`) say how to write each part, and its
-"Pass tools" section lists the commands a pass uses.
+(`claims-and-defeaters.md`, `assumptions-and-questions.md`, `decision-model.md`,
+`forecasting.md`, `forecaster-brief.md`, `reader-brief.md`) say how to write each
+part. Its "Pass tools" section lists the commands a pass uses.
 
 ## Outcomes
 
@@ -53,10 +53,13 @@ reason in its last log entry.
    errors before you start, the outcome is `blocked` unless the only errors are
    readings that came due. When this skill's `viewkit/VERSION` (in
    build-a-view) is newer than the copy's, copy the kit over and commit that
-   alone first. Copy the package to a temporary **baseline**
-   directory. Set `pass` in `view.toml` to the next number.
+   alone first. Keep every historical log line and panel record unchanged.
+   Copy the package to a temporary **baseline** directory. Set `pass` in `view.toml` to the next number.
 
-1. **Gather what is new.** Five lists:
+1. **Gather what is new.** Start from the decision and its model. Identify
+   which uncertain drivers could change the action and which early signals
+   can now distinguish their paths. Spend the pass on those questions,
+   including model work that new evidence makes useful. Gather five lists:
    - sources published or ingested on or after the last `evidence_horizon`
      that no claim cites yet, that `reading-log.jsonl` does not name, and
      that bear on the question (the adapter's command, plus any the owner
@@ -72,11 +75,11 @@ reason in its last log entry.
    that differs from its recorded reading and no analysis to check again:
    skip to step 9 with outcome `unchanged`.
 
-2. **Source wave.** One reader per new source, run together. Short sources
-   may share a reader. Each reader gets `reader-brief.md` and the output of
-   `view_graph.py digest <package>`. Name each reader's model: the adapter's
-   reader model, never just the one you run on. Each reader writes its
-   proposal file in the working folder before it replies.
+2. **Read the sources.** Read them yourself or use readers for distinct
+   research questions or specialist work. Follow `reader-brief.md` and
+   `view_graph.py digest <package>` for evidence proposals. A reader may
+   cover several sources. Each proposal names its reader and records every
+   source read, including its scope. Keep proposals in the working folder.
 
 3. **Record the evidence.** Run `view_apply.py check` on the proposals.
    Decide each proposed item, write the decisions file, and run
@@ -129,43 +132,54 @@ reason in its last log entry.
    Repeat until the command lists nothing. A claim whose dependency is broken
    cannot hold: narrow it, contest it or break it. When an input of a script
    in `models/` changed, run the script again before you re-derive its
-   outputs. A value the script sets by judgment is a premise in
-   `models/index.toml`, and its result is stated "under the model's
-   premises", never as a finding.
+   outputs. Work back from the action through the model's path, timing,
+   ranges and breakpoints, following `decision-model.md` and the adapter.
+   Test whether changed inputs alter the early signals or the action before
+   spending effort on more claims. A value the script sets by judgment is a
+   premise in `models/index.toml`, and its result is stated "under the model's
+   premises".
 
-   Finish every change to claims and readings before the first panel run. A
-   claim changed after a panel ran makes that forecast stale again in the
+   Finish every change to claims and readings before a new forecast judgment.
+   A claim changed after that judgment makes its forecast stale again in the
    same pass.
 
-6. **Re-check the changed evidence.** Run `view_graph.py recheck <package>
-   --baseline <baseline>`. Give its list and the re-check brief in
-   `reader-brief.md` to a reader that did not propose these claims, on a
-   model from a different family when the adapter names one that is
-   available. Fix each fault it returns through the decisions file and
-   `view_apply.py apply`, then repeat step 5. That is one round. For the
-   second round, run `recheck` again: it lists the claims you fixed. When a
-   fault recurred in one source or one kind of error, add every claim from
-   that source or of that kind to the second round's list by hand, with the
-   same fields; do not re-read the whole package. Stop after two rounds and
-   list what is left in the report.
+6. **Verify the decisive evidence.** Run `view_graph.py recheck <package>
+   --baseline <baseline>` to find changed evidence. Target independent source
+   verification at inputs that determine the action, contradictions and genuine
+   uncertainty, including unchanged claims when they become decisive. Use
+   `reader-brief.md`'s re-check brief and the adapter's available independent
+   reader. Prefer a different model family when available. Verify scope,
+   numbers, dates, source incentives and the strongest contrary case.
+   Record the checked claims and findings in the working folder. Fix faults
+   through `view_apply.py apply` and repeat step 5. Expand the check when a
+   fault implicates other claims from the same source or the same error.
+   List unresolved faults and unavailable independent checks as gaps.
 
-7. **Re-forecast.** For each stale forecast: when a claim it rests on changed
-   its statement or status, run the panel again with the brief and the current
-   claims; when only a defeater or a supporting figure changed, log an
-   `update` entry with the reason. An `update` entry keeps the last
-   probability, unless a resolved question's conditional probabilities give
-   the new one; any other move needs the panel. A resolved forecast is
-   finished and is never stale. `view_graph.py brief <package> <forecast-id>`
-   prints each forecaster's material, and `view_score.py pool <runs.jsonl>
-   --package <package> --forecast <forecast-id> --reason TEXT` combines the
-   runs into the log line.
+7. **Re-forecast.** Finish all claim and reading changes first. For each
+   stale forecast whose load-bearing premise changed its statement or status,
+   run a panel for a categorical forecast. For a binary forecast, append an
+   `analyst` judgment with its probability and substantive reason, or use a
+   panel when independent estimates would address a genuine uncertainty.
+   A new scenario forecast also needs a panel. Follow `forecasting.md`.
+
+   When only a defeater or a supporting figure changed, log an `update`
+   entry with the reason. An `update` keeps the last probability unless a
+   resolved question's conditional probabilities give the new one. Any other
+   probability move needs an explicit new judgment using `analyst` for binary
+   forecasts or a panel. Preserve old entries, including all panel runs and
+   seats. A resolved forecast is finished and is never stale.
+   `view_graph.py brief <package> <forecast-id>` prints the current material.
+   `view_score.py pool` prints a panel's combined log line.
    Recompute each open question's three probabilities against the new scenario
-   probabilities, add questions from new panel disagreement, and reorder.
-   Run `view_score.py score <package>` when a forecast resolved.
+   probabilities, add questions from vulnerable assumptions or panel
+   disagreement, and reorder. Run `view_score.py score <package>` when a
+   forecast resolved.
 
 8. **Rewrite the reader view.** Lead `## What changed` with this pass: what
    arrived, which claims moved, the probabilities before and after, any fired
-   trigger and its action, and the score of any resolved forecast. Name each
+   trigger and its action, and the score of any resolved forecast. Show the
+   model path or range that changed, the breakpoint for the action, and the
+   next early signal that could distinguish the remaining paths. Name each
    **correction**: a statement in the earlier reader view, or in earlier
    reports to the owner, that was already wrong when the owner was given it.
    A statement that was right then, and that new evidence has since changed,

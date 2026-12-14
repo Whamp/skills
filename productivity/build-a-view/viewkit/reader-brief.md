@@ -4,9 +4,11 @@ Give this brief to each source reader of a pass, word for word, followed by
 the material: the view's question and decision, today's date, the sources
 to read, the path of the claim digest (`view_graph.py digest <package>`), the
 path of the proposal file to write, the folder for staged source snapshots,
-the reader's id prefix, and anything the lead asks for by name. A reader is a
-fresh model call or subagent on the model the adapter names. It reads
-sources and proposes evidence. It never sees a probability of the view.
+the reader's id prefix, and anything the lead asks for by name. The lead may
+use this brief itself or give a distinct research task to a source reader.
+One reader can cover several sources. A separate reader uses the model the
+adapter names, reads sources and proposes evidence without seeing the view's
+probabilities.
 
 ## The brief
 
@@ -117,9 +119,12 @@ rejected. `view_apply.py --help` gives the decisions file's shape.
 
 ## The re-check brief
 
-Give this to the reader who checks the output of `view_graph.py recheck`,
-word for word, followed by that output. The reader did not propose the
-claims it checks.
+Give this to an independent reader with the relevant claims from
+`view_graph.py recheck` and any unchanged claims that now determine the
+action. Select decisive inputs, contradictions and genuine uncertainty.
+The reader did not propose the claims it checks. Include the strongest
+contrary source when sources conflict, without the lead's preferred answer
+or probabilities.
 
 You check evidence claims against their sources. Someone else wrote them.
 For each claim in the list, open its source at the location given and read

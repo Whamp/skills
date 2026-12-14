@@ -5,6 +5,10 @@ one question, built from sources that disagree. Every file is plain text. The
 checker `view_lint.py` in the viewkit enforces every rule marked **[lint]**. A
 package is valid only when the checker reports zero errors.
 
+Viewkit 8 adds the `analyst` basis for binary forecasts. Existing schema 1
+packages from viewkit 7 remain valid. Upgrading the kit does not migrate or
+rewrite package history. New analyst entries require viewkit 8 or later.
+
 ## Layout
 
 ```text
@@ -265,8 +269,8 @@ One JSON object per line. Lines are never edited or removed.
 
 ```json
 {"forecast": "f-scenarios", "date": "2026-12-09", "pass": 1, "basis": "base-rate", "p": {"glut": 0.45, "split": 0.35, "shortage": 0.20}, "reason": "Prior from the reference class."}
-{"forecast": "f-scenarios", "date": "2026-12-09", "pass": 1, "basis": "panel", "runs": [{"glut": 0.30, "split": 0.50, "shortage": 0.20}, {"glut": 0.36, "split": 0.44, "shortage": 0.20}], "p": {"glut": 0.33, "split": 0.47, "shortage": 0.20}, "reason": "..."}
-{"forecast": "f-h100-above-3", "date": "2026-12-09", "pass": 1, "basis": "panel", "runs": [0.6, 0.7, 0.55], "p": 0.62, "reason": "..."}
+{"forecast": "f-scenarios", "date": "2026-12-09", "pass": 1, "basis": "panel", "runs": [{"glut": 0.30, "split": 0.50, "shortage": 0.20}, {"glut": 0.30, "split": 0.50, "shortage": 0.20}, {"glut": 0.30, "split": 0.50, "shortage": 0.20}, {"glut": 0.30, "split": 0.50, "shortage": 0.20}, {"glut": 0.30, "split": 0.50, "shortage": 0.20}], "p": {"glut": 0.30, "split": 0.50, "shortage": 0.20}, "reason": "Five runs pooled; see the saved forecaster reasons."}
+{"forecast": "f-h100-above-3", "date": "2026-12-09", "pass": 1, "basis": "analyst", "p": 0.62, "reason": "The latest rental reading remains above the threshold. Supply arriving before resolution lowers the estimate from its starting rate; the pace of that supply is the main uncertainty. See the forecast's input claims and model premises."}
 ```
 
 - **[lint]** A binary `p` is in [0, 1]. A categorical `p` has exactly the
@@ -275,8 +279,14 @@ One JSON object per line. Lines are never edited or removed.
   and equals `[base_rate].prior`. The base rate comes before the case argument.
 - **[lint]** Every forecast has at least one entry. Every entry has a non-empty
   `reason`. Entry dates and passes never go down.
-- `basis` is `base-rate`, `panel` (several forecaster runs, combined)
-  or `update` (a maintain pass moved it without a panel).
+- `basis` is `base-rate`, `panel` (several forecaster runs, combined),
+  `analyst` (an explicit binary judgment), or `update` (a maintain pass's
+  unchanged odds or a resolved question's conditional probability).
+- **[lint]** `analyst` is only for a binary forecast and has neither `runs`
+  nor `seats`, even empty lists. Its `reason` explains the starting rate,
+  decisive evidence or model, the resulting judgment and remaining
+  uncertainty ([forecasting](forecasting.md)). The checker enforces a
+  non-empty reason; its substance needs source verification.
 - `seats` (optional, on a `panel` entry) names the model seat of each run, in
   the order of `runs`, so later scores can compare seats. `view_score.py pool`
   writes it when every run record names its `seat`, and refuses a file where

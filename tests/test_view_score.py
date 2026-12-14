@@ -98,6 +98,24 @@ class ScoreTests(unittest.TestCase):
         )
         self.assertEqual(report["overall"]["scored"], 3)
 
+    def test_analyst_entry_is_scored_with_the_same_brier_rule(self) -> None:
+        append_jsonl(
+            self.second,
+            "forecast-log.jsonl",
+            {
+                "forecast": "f-binary",
+                "date": "2027-03-01",
+                "pass": 1,
+                "basis": "analyst",
+                "p": 0.62,
+                "reason": "The supply assumption lowers the estimate before resolution.",
+            },
+        )
+        second = self.run_json()["packages"][1]
+        binary = next(f for f in second["forecasts"] if f["forecast_id"] == "f-binary")
+        # A no outcome at p = 0.62 has Brier score 0.62 squared.
+        self.assertAlmostEqual(binary["brier"], 0.3844)
+
     def test_calibration_bins_binary_forecasts(self) -> None:
         table = self.run_json()["calibration"]
         self.assertEqual(len(table), 10)
