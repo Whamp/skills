@@ -140,8 +140,9 @@ Write `VIEW.md` as a one-page argument for someone who has not followed the
 research. Open with prose before the first second-level heading. On the first
 screen, state the answer, the decision it supports now, the main causal reason,
 and the strongest evidence against it. Make the argument specific enough to
-challenge. For an investment view, name the exposure, price or valuation,
-horizon, and who gains or bears the cost through contracts, margins or returns.
+challenge. For investments, name the exposure, horizon and who bears the cost.
+Use a benchmark the project permits, such as a rent or credit spread for a
+sector view. Respect limits on security recommendations.
 
 Keep `## What changed` as the first second-level heading. Date it and explain
 what this new view adds to the owner's earlier material. Order the rest by
@@ -156,18 +157,20 @@ cutoffs from the economic breakpoint. Include each assumption's latest reading
 and trigger, the top open questions with their tags, and the gaps.
 
 For example, replace "Demand remains resilient, but risks warrant monitoring"
-with a concrete fictional argument:
+with a concrete argument. For a fictional equipment lessor, write something like this.
 
-> Avoid ForgeCo at $50. Our estimate of $3 annual cash flow per share implies a
-> 6% yield against an 8% required yield. Fixed-price orders support sales next
-> year, but ForgeCo bears higher power costs until those contracts reset.
-> Reconsider below $37.50 or if sustainable annual cash flow reaches $4 per share.
+> The lease protects the lender until June. After that, annual rent can fall
+> only 10% before cash falls short. The owner collects $10m today and needs
+> $9m to cover costs and debt payments. Two customers want to renew, but
+> neither has signed. A binding offer above $9m would ease that concern.
 
 **Complete when** you read only the finished page as its intended reader and
 can explain the action, its decisive premise, the strongest objection, the
 uncertainty and the evidence that would change the action. Remove repeated
 conclusions, unexplained research labels and sentences that could describe any
-investment unchanged. Keep claim references beside the facts they support.
+investment unchanged. Link facts with descriptive source names. Keep raw
+identifiers in the evidence record. Stay within 900 words by moving detailed
+calculations and secondary cases into linked model notes.
 
 ## 9. Prove the package
 

@@ -179,8 +179,9 @@ reason in its last log entry.
    that someone can read without earlier passes. Open with prose before the
    first second-level heading. State the answer, today's decision, its main
    causal reason and the strongest opposing evidence on the first screen.
-   For investment views, explain the exposure, price or valuation, horizon,
-   and who gains or bears the cost through contracts, margins or returns.
+   For investments, name the exposure, horizon and who bears the cost.
+   Use a benchmark the project permits, such as a rent or credit spread for
+   a sector view. Respect limits on security recommendations.
    Order the argument by likely effect on the decision. A new source earns
    prominence through its consequence, not its arrival date.
 
@@ -206,7 +207,9 @@ reason in its last log entry.
    today's action, its decisive premise, the strongest objection, the
    uncertainty and what would change the action? Cut repeated conclusions,
    unexplained research labels and sentences that could describe any
-   investment unchanged. Keep claim references beside the facts they support.
+   investment unchanged. Link facts with descriptive source names. Keep
+   raw identifiers in the evidence record. Stay within 900 words by moving
+   detailed calculations and secondary cases into linked model notes.
 
 9. **Close the pass.** Run `view_graph.py close <package> --baseline
    <baseline>`, with one `--correction TEXT` for each correction step 8
