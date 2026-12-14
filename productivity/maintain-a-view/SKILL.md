@@ -175,15 +175,38 @@ reason in its last log entry.
    disagreement, and reorder. Run `view_score.py score <package>` when a
    forecast resolved.
 
-8. **Rewrite the reader view.** Lead `## What changed` with this pass: what
-   arrived, which claims moved, the probabilities before and after, any fired
-   trigger and its action, and the score of any resolved forecast. Show the
-   model path or range that changed, the breakpoint for the action, and the
-   next early signal that could distinguish the remaining paths. Name each
+8. **Rewrite the reader view.** Make `VIEW.md` a current, one-page argument
+   that someone can read without earlier passes. Open with prose before the
+   first second-level heading. State the answer, today's decision, its main
+   causal reason and the strongest opposing evidence on the first screen.
+   For investment views, explain the exposure, price or valuation, horizon,
+   and who gains or bears the cost through contracts, margins or returns.
+   Order the argument by likely effect on the decision. A new source earns
+   prominence through its consequence, not its arrival date.
+
+   Keep `## What changed` as the first second-level heading. Date this pass's
+   update and state which conclusions changed, why, and whether the action
+   changed. Include probabilities before and after, any fired trigger and its
+   action, and the score of any resolved forecast. Name each
    **correction**: a statement in the earlier reader view, or in earlier
    reports to the owner, that was already wrong when the owner was given it.
    A statement that was right then, and that new evidence has since changed,
    is an ordinary update, not a correction.
+
+   Keep the thesis readable outside this update history. Show decisive
+   quantities on comparable units, scope and dates, and separate observations
+   from estimates and assumptions. Explain the model path and ranges that
+   matter now, with the assumptions that drive them. Distinguish the economic
+   breakpoint for changing the action from the cutoff for scoring a scenario.
+   State the next observable evidence that would change the action. Retain the
+   prior, current probabilities, assumption readings and triggers, open
+   questions and gaps required by `package-format.md`.
+
+   Finish by reading the page alone as its intended reader. Can you explain
+   today's action, its decisive premise, the strongest objection, the
+   uncertainty and what would change the action? Cut repeated conclusions,
+   unexplained research labels and sentences that could describe any
+   investment unchanged. Keep claim references beside the facts they support.
 
 9. **Close the pass.** Run `view_graph.py close <package> --baseline
    <baseline>`, with one `--correction TEXT` for each correction step 8

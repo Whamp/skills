@@ -136,15 +136,38 @@ order them, and tag each `acquire`, `wait` or `forecast`
 
 ## 8. Write the reader view
 
-Write `VIEW.md` for the owner: one page, plain words. Lead with
-`## What changed` (for a new view: what this view says that the owner's
-earlier material did not). Then the scenario probabilities next to the prior,
-what they mean for the decision, the model's path and important ranges, the
-breakpoints that change the action, each early signal with its latest reading
+Write `VIEW.md` as a one-page argument for someone who has not followed the
+research. Open with prose before the first second-level heading. On the first
+screen, state the answer, the decision it supports now, the main causal reason,
+and the strongest evidence against it. Make the argument specific enough to
+challenge. For an investment view, name the exposure, price or valuation,
+horizon, and who gains or bears the cost through contracts, margins or returns.
+
+Keep `## What changed` as the first second-level heading. Date it and explain
+what this new view adds to the owner's earlier material. Order the rest by
+likely effect on the decision, rather than source arrival or research sequence.
+
+Show the decisive quantities on comparable units, scope and dates. Separate
+observations from estimates and assumptions. Explain how the model's ranges
+affect the decision and which assumptions drive that result. Use the economic
+breakpoint and early signals from step 5 to say what would change the action.
+Show scenario probabilities next to the prior, and distinguish their scoring
+cutoffs from the economic breakpoint. Include each assumption's latest reading
 and trigger, the top open questions with their tags, and the gaps.
 
-**Complete when** a reader who sees only `VIEW.md` could say what the view
-is, how sure it is, and what would change it.
+For example, replace "Demand remains resilient, but risks warrant monitoring"
+with a concrete fictional argument:
+
+> Avoid ForgeCo at $50. Our estimate of $3 annual cash flow per share implies a
+> 6% yield against an 8% required yield. Fixed-price orders support sales next
+> year, but ForgeCo bears higher power costs until those contracts reset.
+> Reconsider below $37.50 or if sustainable annual cash flow reaches $4 per share.
+
+**Complete when** you read only the finished page as its intended reader and
+can explain the action, its decisive premise, the strongest objection, the
+uncertainty and the evidence that would change the action. Remove repeated
+conclusions, unexplained research labels and sentences that could describe any
+investment unchanged. Keep claim references beside the facts they support.
 
 ## 9. Prove the package
 
