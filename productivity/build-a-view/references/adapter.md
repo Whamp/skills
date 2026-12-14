@@ -16,10 +16,17 @@ An adapter states:
   `evidence_horizon`.
 - **Data**: the stores that resolve forecasts and take signpost readings, and
   how to read them as of a past date.
+- **Decision models**: the outputs, horizons and constraints required for
+  this project's decisions; available model commands and input stores; the
+  ranges, breakpoints and early signals the reader needs. See the portable
+  [decision model method](../viewkit/decision-model.md).
 - **Panel**: the command that runs the forecasters, if the project has one,
   and the panel seats: the model that each run uses.
-- **Reader model**: the model that source readers run on by default. A pass
-  names it for each reader; a reader never just inherits the lead's model.
+- **Source verification**: the independent reader or review route available
+  for decisive inputs, contradictions and genuine uncertainty. Name any
+  required specialist expertise or source access. Source reading can be done
+  by the lead; using a separate agent is a choice about the work, not one seat
+  per source. Record model identity when agents are used.
 - **Working folder**: where a pass keeps its working files (reader proposals,
   the decisions file, briefs, panel runs). It is outside the package, so the
   package holds only the view.

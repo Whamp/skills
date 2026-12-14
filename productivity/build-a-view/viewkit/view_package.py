@@ -136,7 +136,7 @@ TRIGGER_OPERATORS = ("<", "<=", ">", ">=", "occurs")
 NUMERIC_TRIGGER_OPERATORS = ("<", "<=", ">", ">=")
 FORECAST_KINDS = ("binary", "categorical")
 FORECAST_STATUSES = ("open", "resolved", "void")
-LOG_BASES = ("base-rate", "panel", "update")
+LOG_BASES = ("base-rate", "panel", "analyst", "update")
 QUESTION_TAGS = ("acquire", "wait", "forecast")
 PASS_KINDS = ("build", "maintain")
 PASS_OUTCOMES = ("built", "unchanged", "updated", "blocked")
@@ -1308,6 +1308,17 @@ def _load_forecast_log(
         findings += validate_record_fields(
             record, FORECAST_LOG_FIELDS, location, "log entry"
         )
+        if record.get("basis") == "analyst" and any(
+            key in record for key in ("runs", "seats")
+        ):
+            findings.append(
+                LintFinding(
+                    "analyst-panel-fields",
+                    location,
+                    "An analyst entry has no runs or seats; omit both fields "
+                    "and give the analyst's reasoning in reason.",
+                )
+            )
         entries.append(_build_log_entry(location, record))
     return entries
 

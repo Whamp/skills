@@ -126,6 +126,8 @@ LINT_RULES: dict[str, str] = {
     "scenario-sum": "A categorical p sums to 1 (tolerance 0.005).",
     "log-reason-empty": "Every log entry has a non-empty reason.",
     "log-out-of-order": "Log dates and passes never go down.",
+    "analyst-not-binary": "An analyst entry is only for a binary forecast.",
+    "analyst-panel-fields": "An analyst entry has neither runs nor seats.",
     "panel-runs-too-few": "A panel entry lists at least five runs.",
     "panel-mean-mismatch": "A panel p equals the pooled runs (tolerance 0.01).",
     "panel-seats-mismatch": "A panel entry's seats has one seat per run.",

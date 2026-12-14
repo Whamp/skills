@@ -356,6 +356,15 @@ def check_forecast_log(package: ViewPackage) -> list[LintFinding]:
             )
             continue
         findings += _check_log_probability(entry.p, forecast, entry.file, "p")
+        if entry.basis == "analyst" and forecast.kind != "binary":
+            findings.append(
+                LintFinding(
+                    "analyst-not-binary",
+                    entry.file,
+                    "An analyst entry is only for a binary forecast; use a "
+                    "panel for a new categorical judgment.",
+                )
+            )
         if entry.basis == "panel":
             findings += check_panel_entry(entry, forecast)
     return findings

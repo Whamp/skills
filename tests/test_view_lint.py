@@ -548,6 +548,12 @@ RULE_MUTATIONS: dict[str, RuleMutation] = {
     "log-out-of-order": RuleMutation(
         set_log_field(3, "date", "2026-12-01"), "forecast-log.jsonl:3"
     ),
+    "analyst-not-binary": RuleMutation(
+        set_log_field(2, "basis", "analyst"), "forecast-log.jsonl:2"
+    ),
+    "analyst-panel-fields": RuleMutation(
+        set_log_field(3, "basis", "analyst"), "forecast-log.jsonl:3"
+    ),
     "panel-runs-too-few": RuleMutation(
         set_log_field(3, "runs", [0.5, 0.8, 0.8, 0.5]), "forecast-log.jsonl:3"
     ),
@@ -880,6 +886,142 @@ class ValidPackageTests(ViewPackageTestCase):
             check=False,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+class AnalystForecastTests(ViewPackageTestCase):
+    """Analyst estimates are binary, explicit and separate from old panels."""
+
+    def write_analyst_entry(self, **fields: object) -> None:
+        """Replace the fixture's binary entry with an explicit analyst estimate."""
+
+        def change(record: dict[str, object]) -> None:
+            record.update(
+                {
+                    "basis": "analyst",
+                    "p": 0.62,
+                    "reason": "c-e1 remains above the threshold, but new supply in "
+                    "c-a1 could lower prices before resolution. The assumed pace "
+                    "of that supply makes 0.62 a judgment, not a measured rate.",
+                }
+            )
+            record.pop("runs", None)
+            record.pop("seats", None)
+            record.update(fields)
+
+        edit_jsonl_line(self.package, "forecast-log.jsonl", 3, change)
+
+    def test_binary_analyst_probability_needs_no_panel(self) -> None:
+        for probability in (0.0, 0.62, 1.0):
+            with self.subTest(probability=probability):
+                self.write_analyst_entry(p=probability)
+                self.assertEqual(self.lint(with_baseline=False), [])
+
+    def test_analyst_is_forbidden_for_categorical_forecasts(self) -> None:
+        def change(record: dict[str, object]) -> None:
+            record.update({"basis": "analyst"})
+            record.pop("runs")
+
+        edit_jsonl_line(self.package, "forecast-log.jsonl", 2, change)
+        self.assertIn(
+            ("analyst-not-binary", "forecast-log.jsonl:2"),
+            self.lint(with_baseline=False),
+        )
+
+    def test_analyst_rejects_panel_fields_even_when_empty(self) -> None:
+        for key, value in (
+            ("runs", []),
+            ("runs", [0.62] * 5),
+            ("seats", []),
+            ("seats", ["invented-panel"]),
+        ):
+            with self.subTest(key=key, value=value):
+                self.write_analyst_entry(**{key: value})
+                self.assertIn(
+                    ("analyst-panel-fields", "forecast-log.jsonl:3"),
+                    self.lint(with_baseline=False),
+                )
+
+    def test_analyst_requires_a_reason(self) -> None:
+        self.write_analyst_entry(reason="  ")
+        self.assertIn(
+            ("log-reason-empty", "forecast-log.jsonl:3"),
+            self.lint(with_baseline=False),
+        )
+
+        def remove_reason(record: dict[str, object]) -> None:
+            del record["reason"]
+
+        edit_jsonl_line(self.package, "forecast-log.jsonl", 3, remove_reason)
+        self.assertIn(
+            ("field-missing", "forecast-log.jsonl:3"),
+            self.lint(with_baseline=False),
+        )
+
+    def test_analyst_requires_a_finite_scalar_probability_in_range(self) -> None:
+        for probability in (
+            -0.01,
+            1.01,
+            float("nan"),
+            float("inf"),
+            True,
+            "0.62",
+            None,
+            {},
+            [],
+        ):
+            with self.subTest(probability=probability):
+                self.write_analyst_entry(p=probability)
+                self.assertIn(
+                    ("probability-out-of-range", "forecast-log.jsonl:3"),
+                    self.lint(with_baseline=False),
+                )
+
+        def remove_probability(record: dict[str, object]) -> None:
+            del record["p"]
+
+        edit_jsonl_line(self.package, "forecast-log.jsonl", 3, remove_probability)
+        self.assertIn(
+            ("field-missing", "forecast-log.jsonl:3"),
+            self.lint(with_baseline=False),
+        )
+
+    def test_appending_analyst_keeps_legacy_logs_byte_for_byte(self) -> None:
+        advance_to_pass_two(self.package)
+        before = (self.baseline / "forecast-log.jsonl").read_bytes()
+        append_to_file(
+            self.package,
+            "forecast-log.jsonl",
+            json.dumps(
+                {
+                    "forecast": "f-binary",
+                    "date": "2026-12-16",
+                    "pass": 2,
+                    "basis": "analyst",
+                    "p": 0.62,
+                    "reason": "c-e1 and the supply assumption c-a1 support a lower "
+                    "estimate after allowing for supply arriving before resolution.",
+                }
+            )
+            + "\n",
+        )
+        self.assertEqual(self.lint(), [])
+        self.assertTrue(
+            (self.package / "forecast-log.jsonl").read_bytes().startswith(before)
+        )
+        with redirect_stdout(io.StringIO()) as output:
+            status = view_lint.main(
+                [
+                    str(self.package),
+                    "--baseline",
+                    str(self.baseline),
+                    "--json",
+                ]
+            )
+        self.assertEqual(status, 0, output.getvalue())
+
+    def test_converting_historical_panel_to_analyst_is_a_rewrite(self) -> None:
+        self.write_analyst_entry()
+        self.assertIn(("history-rewritten", "forecast-log.jsonl:3"), self.lint())
 
 
 class PlantedFaultTests(ViewPackageTestCase):
