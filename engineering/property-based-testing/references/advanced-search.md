@@ -13,6 +13,16 @@ Use an advanced search mode only after the ordinary generator, category evidence
 | Interactions among categories are missing | Coverage requirements or combinatorial descriptions | Named category combinations appear |
 | Stateful bug needs a rare history | Weighted commands, model-aware generation, or longer sequence search | Causal transition appears and still shrinks |
 
+## Swarm testing
+
+When reset, navigation or deletion keeps cutting useful sequences short,
+choose a subset or weighting of actions once per episode. For instance,
+keep create and edit, sometimes omit reset, and sometimes favor undo. Retain
+full-action episodes so reset interactions remain reachable. Record the choice
+with the seed and preserve it during replay and shrinking. Compare actual
+visits to the missing transition at the same budget. Drop the variation if it
+only increases action counts.
+
 ## Targeted search
 
 Choose an objective that correlates with falsification, such as allocation size, depth, numeric error, collision count, imbalance, or distance to a threshold. Label distinct objectives separately; one scalar that mixes unrelated risks gives the search an ambiguous direction.

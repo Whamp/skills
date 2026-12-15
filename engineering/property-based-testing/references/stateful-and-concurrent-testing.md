@@ -2,6 +2,26 @@
 
 Use a state model when correctness depends on operation history. Use controlled schedules when correctness depends on interleaving.
 
+## Check a history without duplicating the system
+
+Start with an observable invariant when no reference implementation is needed.
+For example, a draft-only editor may allow edit, cancel and reload. Check after
+each step that the published version is unchanged. Pair this with evidence
+that edits actually appeared and that cancel restored the prior text. A frozen
+editor satisfies the first check alone. Track only the facts the promise needs.
+
+For a promise over time, name the trigger, correlation key, allowed outcomes
+and bound. For example, if the contract promises a result within five logical
+ticks of submission, record the request ID and tick. Require success or an
+explicit permitted error for **that ID** by tick five. An unrelated reply or
+a spinner does not complete it. Use a controlled clock where possible. Finish
+or drain outstanding obligations before ending an episode. An unfinished wait
+is inconclusive. Without a product deadline, separate a runner timeout from
+a product failure.
+
+Count triggers and resolved outcomes. Exercise the boundary and a late or
+missing result. Use a model when expected behavior depends on prior decisions.
+
 ## State-machine model
 
 Define six parts together:

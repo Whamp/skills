@@ -13,9 +13,39 @@ Property-based search challenges a quantified domain for counterexamples. A gree
 - **Review existing property tests** — load [reviewing property tests](references/reviewing-property-tests.md) and the matching framework adapter.
 - **Investigate a failure** — load [triaging counterexamples](references/triaging-counterexamples.md) and the matching framework adapter.
 
+## 1. Commit or return
+
+Inspect the production seam and existing test infrastructure, then write one
+outcome before mutation:
+
+```text
+Commit: Use <generated property | repository law runner | exhaustive enumeration>
+to search <domain> for <risk>; continue to the oracle and search contracts below.
+```
+
+or:
+
+```text
+Return: Use Examples because <missing leverage>.
+```
+
+Commit when generated search covers a broad domain, sequence, or schedule more
+effectively than a small explicit table. Repository-native generators and law
+runners qualify. A tractable finite domain may commit to exhaustive enumeration.
+Return when the meaningful cases are a small table, the oracle would duplicate
+production logic, or effects cannot be isolated within budget.
+
+**Complete when:** one concrete outcome is written. A specialist read without a
+Commit or Return outcome is incomplete.
+
+Decide on leverage before choosing dependencies. Follow applicable project
+triggers and exception rules. A missing package cannot justify returning to
+examples. Skip library selection for self-contained enumeration or an existing
+law runner that needs no new tooling.
+
 ## Choose the library
 
-Use the project's existing suitable property-based testing library. If none is
+For a generated property that needs a library, use the project's existing suitable property-based testing library. If none is
 available or installed, **add the default library or ask for one**, as below. A
 missing dependency is not a reason to skip property-based testing or switch to
 examples.
@@ -50,34 +80,7 @@ lockfile when adding it, and run the properties through the normal test command.
 **Complete when:** a suitable library is selected and available, or the missing
 library and approval request or policy blocker are explicit.
 
-## Process
-
-### 1. Commit or return
-
-Inspect the production seam and existing test infrastructure, then write one
-outcome before mutation:
-
-```text
-Commit: Use <generated property | repository law runner | exhaustive enumeration>
-to search <domain> for <risk>; continue to the oracle and search contracts below.
-```
-
-or:
-
-```text
-Return: Use Examples because <missing leverage>.
-```
-
-Commit when generated search covers a broad domain, sequence, or schedule more
-effectively than a small explicit table. Repository-native generators and law
-runners qualify. A tractable finite domain may commit to exhaustive enumeration.
-Return when the meaningful cases are a small table, the oracle would duplicate
-production logic, or effects cannot be isolated within budget.
-
-**Complete when:** one concrete outcome is written. A specialist read without a
-Commit or Return outcome is incomplete.
-
-### 2. State the contract
+## 2. State the contract
 
 Write the property before its test code:
 
@@ -87,7 +90,7 @@ Ground `D`, `P`, `R`, and `≈` in specifications, public documentation, types, 
 
 **Complete when:** every term in the quantified statement has a source, and unresolved product decisions have been surfaced to the user.
 
-### 3. Choose an oracle
+## 3. Choose an oracle
 
 Write the oracle contract before the generator:
 
@@ -109,7 +112,7 @@ oracle remains unclear or distinct risks require a portfolio.
 **Complete when:** the oracle has a grounded public observation and could reject
 the named counterfeit.
 
-### 4. Design the search
+## 4. Design the search
 
 Write the search contract before framework code:
 
@@ -138,7 +141,7 @@ reach a named risk.
 **Complete when:** the search contract is concrete, the framework or repository
 mechanism is selected, and every intentional domain limit has a reason.
 
-### 5. Prove discrimination
+## 5. Prove discrimination
 
 Run the property against the target defect, pre-fix behavior, or a safe temporary
 counterfeit. Keep temporary mutations out of the final change.
@@ -146,15 +149,22 @@ counterfeit. Keep temporary mutations out of the final change.
 **Complete when:** the search goes red for the named relation on every safely
 exercisable counterfeit, or each unproven counterfeit and constraint is recorded.
 
-### 6. Operate the test
+## 6. Operate the test
 
-Run the repository's normal test command. When the ordinary suite is unavailable
+Run the repository's normal test command with its normal seed policy.
+When adding or materially changing a randomized property, also run one bounded
+search with a fresh seed outside deterministic gates. Use the project's search
+command or a process-local override. Confirm the runner actually executed the
+changed test and no test-local seed defeated the override. Record the seed or
+replay artifact on failure. A fresh search adds nothing to exhaustive enumeration.
+
+Check the risky cases actually occurred. A rule about retries can pass every
+case if the first attempt always succeeds. Force or classify the relevant
+outcome, then show the assertion can fail. When the ordinary suite is unavailable
 or already red, use current base-revision or CI evidence when available and
 record the limitation. Confirm that risk-bearing categories occur, failures
 replay through the declared mechanism and reduce when that mechanism supports
-reduction, and the search fits its declared budget. Keep a durable explicit
-regression when a minimized case communicates a named boundary better than replay
-metadata alone.
+reduction, and the search fits its declared budget. Keep each confirmed, minimized failure as a durable example or committed replay case.
 
 Use [triaging counterexamples](references/triaging-counterexamples.md) before
 changing production code in response to a generated failure. When another skill
