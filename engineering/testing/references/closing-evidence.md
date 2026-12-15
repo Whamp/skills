@@ -1,6 +1,6 @@
 # Closing test evidence
 
-Use this evidence ladder:
+Start with the claim and the run that supports it. Mark any unexecuted check as unverified.
 
 1. While iterating, run the narrow evidence affected by the latest change.
 2. After the last relevant mutation, run each contract card's evidence on the

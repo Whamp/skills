@@ -50,7 +50,7 @@ Use trybuild when exact compile success or diagnostic output is part of a proced
 
 ## Route specialized search and tools
 
-Load `property-based-testing` and its Rust adapter for broad generated domains, shrinking, state machines, or schedule search. Load `fuzzing` for cargo-fuzz campaigns. Keep those workflows out of this language reference.
+For broad inputs, shrinking, state machines or schedules, use `property-based-testing` to choose the search. Load the adapter for the chosen library when you need its API or shrinking rules. Self-contained enumeration needs no adapter. Load `fuzzing` for cargo-fuzz campaigns.
 
 Use cargo-nextest, coverage tools, mutation tools, snapshot crates, mock frameworks, or parameterization crates only when the repository already uses them or their specific benefit justifies adoption. Inspect the installed version's help and project configuration instead of assuming a universal command or installation mode.
 

@@ -8,6 +8,10 @@ description: Use to choose, write or review tests, prove fixes, diagnose flakes 
 Find realistic defects. Let software explore variations. Keep confirmed
 failures as reproducible regressions.
 
+Open a guide when it could change the next check or how you verify it.
+When writing tests, start once you know the assertion and how to reach it.
+Revisit the guidance when a new question arises.
+
 ## 1. Find the promises
 
 Start with the requested result. Ask what changes, what survives and what
@@ -49,14 +53,19 @@ is unavailable, name the gap and continue useful checks.
 
 Use the narrowest surface that can expose the defect. Test through the actual
 artifact or journey when its wiring matters. Replace only unrelated or unsafe
-dependencies and account for lost realism. Read only matching guidance:
+dependencies and account for lost realism.
+
+### Writing tests
 
 - [Integration and contracts](references/integration-and-contract.md) for database, service, queue, file or wire boundaries.
 - [Browser journeys](references/e2e.md) for scripted journeys and Bombadil exploration of UI health or interaction sequences. For terminal interfaces see the [terminal note](references/e2e.md#terminal-interfaces).
 - [JavaScript and TypeScript](references/javascript-typescript.md) or [Rust](references/rust.md) for language-specific execution decisions.
-- [Adversarial audit](references/adversarial-test-audit.md) when reviewing generated or suspiciously weak tests.
-- [Suite maintenance](references/test-suite-maintenance.md) for flakes, coverage, mutation results, quarantine or removal.
 - Load an installed `tdd` skill when the user requests test-first sequencing.
+
+### Reviewing existing tests
+
+- [Adversarial audit](references/adversarial-test-audit.md) to challenge what an existing test would catch, especially generated or suspicious tests.
+- [Suite maintenance](references/test-suite-maintenance.md) for flakes, coverage, mutation results, quarantine or removal.
 
 **Ready when** the chosen search can reach the risk and the observation can expose it.
 
@@ -74,7 +83,7 @@ temporary changes. If impractical, record the untested defect and constraint.
 **Ready when** each check demonstrably distinguishes the wrong result or
 its limit is clear.
 
-## 4. Close the evidence
+## 4. Verify the results
 
 Return here from every branch. Run focused checks while iterating. On the final
 patch confirm collection, rerun affected checks and run required project gates.
@@ -82,10 +91,11 @@ Inspect the diff after any command that rewrites files. Recheck affected claims.
 
 Recheck both directions. Remove any pass condition that assumes an answer
 to an open question.
-For failed, skipped, flaky, empty or already red runs, or a complex change with
-multiple claims, use the [evidence audit](references/closing-evidence.md).
-Keep commands and outstanding limitations. A passing subset cannot clear a
-failure elsewhere.
+
+Use the [evidence audit](references/closing-evidence.md) to assess failed,
+skipped, flaky, empty or already red runs, or to verify multiple claims
+against the final results. Keep commands and limitations. A passing subset
+cannot clear a failure elsewhere.
 
 **Done when** every risk has current evidence or an explicit limitation, all
 changed paths are accounted for and no deliberate defect remains.
