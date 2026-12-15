@@ -20,3 +20,4 @@ Skills for software, systems, debugging, automation, infrastructure, and technic
 - [`repo-cleanup`](repo-cleanup/) — audits and safely removes obsolete worktrees, temporary artifacts, and inactive development databases.
 - [`simplify-pass`](simplify-pass/) — user-only review of all your work on a task to simplify it, share code, remove dead code and leftovers, and redo shortcuts properly.
 - [`testing`](testing/) — selects discriminating test evidence and routes browser, boundary, language, property, fuzzing, and maintenance branches.
+- [`verify-end-to-end`](verify-end-to-end/) — user-only end-to-end proof that a change works as a user meets it, with committed tooling to start, drive, and stop the system.
