@@ -7,6 +7,19 @@ description: Fuzzing for coverage-guided input search, target and campaign desig
 
 A fuzz target combines generated input, coverage feedback, a tight harness, and an oracle. The campaign is useful only when failures reproduce and the harness can reach the behavior at risk.
 
+## When feedback helps
+
+A standalone reader can have a useful check without a writer. For a measurement
+import, vary quoting and row boundaries. If the contract rejects a bad row
+without emitting it, check both the reported line and the emitted rows. Pair
+this with known valid records so rejecting everything fails too.
+
+Use structured properties for relations over known values. Prefer a bounded
+coverage-guided run when mutations can reach different parsing branches and an
+existing engine can exercise them cheaply. Loading this skill does not commit
+the project to a new toolchain or a long run. Replaying saved cases is ordinary
+regression evidence. Record active exploration separately.
+
 ## 1. Commit or return
 
 Inspect the relevant production entry point and existing toolchain before

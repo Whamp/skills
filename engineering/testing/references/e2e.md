@@ -17,6 +17,18 @@ Keep the suite centered on critical journeys and boundary failures rather than r
 
 **Complete when:** the journey, risk, and browser-only reason are explicit.
 
+## Generated browser journeys
+
+Keep a scripted example for critical paths. If a defect depends on unexpected
+action order, first ask whether a reducer or coordinator can expose it with
+generated histories. When real history, focus, events or cross-component
+wiring matter, read [Bombadil exploration](bombadil.md) for a bounded search
+on an isolated site. Use the existing browser runner for known sequences.
+
+During either kind of journey, check for unexpected uncaught errors and failed
+requests relevant to the feature. Distinguish intentional failures, unrelated
+noise and product defects. Verify the actual outcome even when logs are clean.
+
 ## Assert as a user
 
 With Playwright, prefer role, label, text, and intentional test-id locators over CSS or XPath structure. Use locator assertions, URL assertions, response waits, or application readiness signals instead of fixed sleeps.

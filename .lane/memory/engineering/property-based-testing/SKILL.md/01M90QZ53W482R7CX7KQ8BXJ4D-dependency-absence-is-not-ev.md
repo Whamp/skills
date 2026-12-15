@@ -4,8 +4,9 @@ anchor: '## Choose the library'
 created: 2026-12-04T14:40:09Z
 norm: '1'
 sig: 86d91deea1c9f410
-body_hash: ade82dca158f4075
-raw_hash: 06fd65b62423183f
+body_hash: 10bb6c928a528a85
+raw_hash: 746f30439d5cae13
+vouched: 2026-12-15T17:55:40Z
 lines: 16-52
 supersedes: 01M5585ZAEKYSXZK3B92RWXT0Q
 ---
