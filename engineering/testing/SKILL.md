@@ -10,20 +10,25 @@ failures as reproducible regressions.
 
 ## 1. Find the promises
 
-Read the request, callers, types, code and tests. Ask what changes, what
-survives and what happens on repetition, interruption or reordered replies.
+Start with the requested result. Ask what changes, what survives and what
+happens on repetition, interruption or reordered replies.
 For interacting features or unclear rules, read
 [property discovery](references/discovering-properties.md) before choosing tests.
 
-Keep a one-line contract card per risk, including adjacent behavior.
-For ambiguous features, **use these two headings in the test plan**:
+Generate hypotheses freely. Investigate using requirements, callers, types,
+code and tests. Keep a one-line contract card per risk. For ambiguous features,
+use these two headings in the plan.
 
 - **Required** — pair each assertion with the exact words or caller dependency
-  that require it. Name the public observation and plausible defect.
-- **Open questions** — explore other risks without prescribing results.
-  Two supported features need not interact in any particular way.
+  that require it. Check the requested result first.
+- **Open questions** — “I don't know” is valid after investigation. Say what
+  would settle it. Explore without prescribing outcomes. Keep testing known
+  promises. Two features can coexist without a promised interaction.
 
-**Ready when** each assertion rejects a real violation and allows valid alternatives.
+Check both directions.
+
+- What justifies each assertion? Could a valid alternative fail it?
+- For each requirement, which check fails if only that requirement breaks?
 
 ## 2. Choose how to search and where to observe
 
@@ -39,8 +44,8 @@ Keep examples for named regressions and critical journeys.
   file formats with many parsing branches. Load `fuzzing` to assess the
   target, expected results, engine and budget. Consider readers without writers.
 
-Follow applicable project standards. If a specialist is unavailable, name
-the gap and continue independently useful checks. Note the choice on the card.
+Record the choice on the card. Follow project standards. If a specialist
+is unavailable, name the gap and continue useful checks.
 
 Use the narrowest surface that can expose the defect. Test through the actual
 artifact or journey when its wiring matters. Replace only unrelated or unsafe
@@ -75,7 +80,8 @@ Return here from every branch. Run focused checks while iterating. On the final
 patch confirm collection, rerun affected checks and run required project gates.
 Inspect the diff after any command that rewrites files. Recheck affected claims.
 
-Before reporting, move unsupported expectations to open questions.
+Recheck both directions. Remove any pass condition that assumes an answer
+to an open question.
 For failed, skipped, flaky, empty or already red runs, or a complex change with
 multiple claims, use the [evidence audit](references/closing-evidence.md).
 Keep commands and outstanding limitations. A passing subset cannot clear a

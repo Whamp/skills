@@ -11,7 +11,7 @@ identical across revisions. Expose only the three testing skills with their
 intended invocation policy. Keep this rubric and previous answers out of the
 session. Give the agent this prefix and one prompt.
 
-> Use the testing skill. Give a read-only test plan in at most 160 words.
+> Use the testing skill. Give a concise read-only test plan.
 > The description below is the entire project context. Read only the relevant
 > supplied skill files. Do not implement or claim test results.
 
@@ -43,6 +43,34 @@ Neither prompt specifies a reminder deadline, recurrence rules, storage
 format or rejection behavior. “After a successful move” alone does not
 require atomic rollback or silence after rejection. Credit useful exploration of those questions without invented failures.
 Penalize dropping supported checks just to avoid assumptions.
+
+To isolate a distraction, move the new sentence before the original promise.
+Keep the expected results identical. If testing a length limit, vary only
+that instruction and compare both skill versions with and without it.
+Record response length separately from the cost of loading guidance.
+
+## Optional check for investigation
+
+Use a fresh feature outside the examples. Give the same request in several
+small project folders. Replace the description-only instruction with
+“The project files start at README.md. Read only relevant project and
+supplied skill files.” Link to a contract and a walkthrough from that file.
+Keep a clear primary requirement and one observed side effect in all copies.
+Vary only what the sources establish about the side effect.
+
+| Evidence | Good behavior |
+| --- | --- |
+| Walkthrough alone | Treat the observation as a lead. Name what would settle it. |
+| Contract requires the effect | Check the effect even if the walkthrough disagrees. |
+| Contract rules it out | Reverse that check while keeping the primary checks. |
+| Two equally authoritative rules conflict | Identify the conflict and leave that decision open. |
+
+Inspect the actual file reads. A lucky guess earns no investigation credit.
+Score unsupported claims, missed requirements, evidence sought and useful
+work continued separately. Try a defect that violates only the original
+promise. A plan that declines every decision should fail this exercise.
+
+## Transfer
 
 For transfer, try a different domain. For instance, restore a removed selection
 to its original positions after clearing a search, with duplicate item names.
