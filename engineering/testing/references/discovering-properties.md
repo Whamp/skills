@@ -15,6 +15,12 @@ as “source words” → observable check. Include necessary consequences. Unde
 **Open questions**, keep other combinations, failure policies, deadlines and
 side effects that need confirmation. Run supported checks now.
 
+Keep the condition attached to the claim. “After A, B” specifies what
+happens when A occurs. It does not imply “only after A”. A success rule
+alone leaves rejection, rollback and later restart behavior open. Check
+that your fixture reaches A. Move checks outside that condition to **Open
+questions** unless you can cite a second source.
+
 > Users can filter and export reports. Export preserves column order.
 
 - **Required** — “preserves column order” → compare exported headers with the
