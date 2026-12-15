@@ -40,6 +40,7 @@ Use `--global` for a user-level installation or the installer's `--agent` option
 - [`repo-cleanup`](engineering/repo-cleanup/) — audits and safely removes obsolete worktrees, temporary artifacts, and inactive development databases.
 - [`simplify-pass`](engineering/simplify-pass/) — user-only review of all your work on a task to simplify it, share code, remove dead code and leftovers, and redo shortcuts properly.
 - [`testing`](engineering/testing/) — selects discriminating test evidence and routes browser, boundary, language, property, fuzzing, and maintenance branches.
+- [`verify-end-to-end`](engineering/verify-end-to-end/) — user-only end-to-end proof that a change works as a user meets it, with committed tooling to start, drive, and stop the system.
 
 ### Productivity
 
