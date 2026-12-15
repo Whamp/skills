@@ -2,6 +2,11 @@
 
 Use a browser test when the risk lives in a user journey, browser behavior, deployment configuration, or wiring across components. Prefer a narrower test when one component can prove the same contract.
 
+For a broad health check on a disposable, interactive site, start with
+[bounded Bombadil exploration](bombadil.md) even without a known bug.
+Use agent inspection to understand the UI and investigate findings. Let the
+runner explore and keep reproducible tests for confirmed defects.
+
 ## Name the journey
 
 Record the reason for browser-level evidence:
@@ -67,6 +72,14 @@ Use the main testing process to show the journey goes red for its named counterf
 Treat retries as classification: a test that passes on retry is flaky, not healthy. Reproduce it with the recorded project, seed, worker count, and repeat settings; inspect the trace; classify application race, test race, leaked state, environment failure, or unstable contract; then stress the fix.
 
 Quarantine only through the tracked process in [test suite maintenance](test-suite-maintenance.md).
+
+## Terminal interfaces
+
+For a terminal UI, vary keys, resizing and interruption in a disposable
+fixture. Check promised state and recovery. Keep a scripted regression.
+Bombadil 0.8.1 marks its terminal driver experimental. Consult
+`bombadil terminal test --help` before considering it. Use an isolated
+test program without access to real user data or external effects.
 
 ## Primary references
 

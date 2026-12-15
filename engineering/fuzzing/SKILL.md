@@ -88,7 +88,10 @@ A target that only ignores a return value can find panics, sanitizer findings, t
 - **Differential oracle** — optimized, unsafe, new, or alternate implementation agrees with an independent reference
 - **Metamorphic oracle** — a transformed input preserves a stated relation, such as encode/decode roundtrip or normalization idempotence
 
-Name a counterfeit defect for every semantic oracle. Keep the reference path simpler and independent; comparing two wrappers around the same implementation adds no discrimination.
+For each semantic check, name its source and a plausible defect. If two valid
+outputs can differ, check their shared guarantee. Log a discrepancy for review
+until the contract rules one out. Keep the reference path simple and independent.
+Two wrappers around the same implementation cannot expose a shared mistake.
 
 **Complete when:** the target detects its named risk and each semantic assertion rejects a plausible counterfeit.
 

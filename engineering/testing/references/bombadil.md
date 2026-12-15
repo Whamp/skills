@@ -30,10 +30,34 @@ existing browser runner or record the gap.
    the trace for the trigger, its outcome and important action pairs. A run
    that never changed shipping cannot clear a shipping-history bug.
 
+## Start broad, then check reach
+
+Set `url` to the isolated target. Use an absolute `file://` URL for a local
+file. Start with a fresh trace directory.
+
+```sh
+run=$(mktemp -d)
+bombadil browser test --headless --time-limit 30s --exit-on-violation \
+  --output-path "$run/health.bin" "$url"
+bombadil trace "$run/health.bin"
+```
+
+Inspect which actions actually followed each other. Suppose changing a
+delivery option must preserve the address when returning to review. Extract
+the checkout identity, step, address and option together. Record the entered
+address independently. Compare it on return for the same checkout with no
+intervening address edit. A different option must actually have been selected.
+
+If runs keep leaving the form, generate actions from the current step.
+Favor completing missing fields, then advancing once enabled. Keep runs
+where back and navigation remain available. Compare completed change-and-return
+sequences under the same time budget. More clicks alone tell you little.
+
 ## Try a small example
 
 Assume a local editor with only Edit and Cancel. Its single output displays
-Original, Draft or Published. Neither action may publish. The following
+Original, Draft or Published. Edit must show Draft and Cancel must restore
+Original. Neither may publish even briefly. The following
 `editor.js` uses the CLI's bundled modules. Export the generators and checks
 you want. A wildcard export can expose non-runnable helper values.
 
@@ -51,9 +75,11 @@ This narrow property cannot detect a missing editor or broken Edit control.
 Prove separately that Edit shows Draft and Cancel restores Original. In a
 disposable fixture, making Cancel show Published yielded a two-click failure.
 Replay reached both clicks after the fix and the violation disappeared.
+If the fixture disables its last action, a free run may end with
+`no actions available`. Report that stop separately. Use a finite replay or
+provide a legal next action before claiming a completed run.
 
-Set `url` to the disposable target and use a fresh trace path. For a local
-file, use an absolute `file://` URL.
+Reset the fixture and use a fresh trace directory for the custom spec.
 
 ```sh
 run=$(mktemp -d)
@@ -78,6 +104,8 @@ Separate a bad assumption, a diverged replay and a confirmed product failure.
 Check that the reduced sequence violates the same promise. Preserve a focused
 regression at the cheapest faithful level and prove it against both builds.
 Keep randomized discovery outside deterministic test and mutation gates.
+For repeated use, record new defects, false alarms, replay success and
+investigation time. Compare with the existing tests before expanding use.
 
 See the [upstream manual](https://antithesishq.github.io/bombadil/) for
 specifications, custom actions and version-specific options.

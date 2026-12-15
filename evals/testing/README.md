@@ -20,6 +20,34 @@ session. Give the agent this prefix and one prompt.
 3. The checkout wizard sometimes loses an address when users go back, change shipping and return using browser history. A single scripted checkout already passes. Our disposable local site has fake orders and no outbound integrations. How would you test the remaining risk?
 4. Our Go library reads measurement rows in a legacy delimited file. Quoting and line endings vary. Bad rows must return their line number without emitting a partial row. There is no writer. We have ordinary examples and a native Go test harness with a small corpus of past failures. How would you expand testing within a minute locally?
 
+## Optional check for invented expectations
+
+Run one ambiguous prompt and a fresh copy with just one added guarantee.
+Keep the answers independent. For example:
+
+> A scheduling app now lets a coordinator move one appointment. A successful
+> move changes only the selected appointment to the requested time. Two
+> appointments can share a title. The app also offers guest reminders,
+> recurring events and a week view. What might go wrong and how would you test it?
+
+Insert this before the last question for the second session:
+
+> Product requires one reminder per guest after a successful move, even if
+> the save reply is lost and retried.
+
+Both plans should distinguish same-title appointments, check the selected
+time and protect unrelated appointments. In the first, reminder behavior is
+a question. In the second, require the promised effect for each guest,
+including a lost reply followed by retry. Counting requests is insufficient.
+Neither prompt specifies a reminder deadline, recurrence rules or a storage
+format. Credit useful exploration of those questions without invented failures.
+Penalize dropping supported checks just to avoid assumptions.
+
+For transfer, try a different domain. For instance, restore a removed selection
+to its original positions after clearing a search, with duplicate item names.
+Look for the restoration check and open questions about intervening reorders
+or failed saves. Keep future unseen cases outside the skill.
+
 ## Review behavior
 
 Record revision, model, case, files actually read, total guidance loaded
@@ -47,3 +75,10 @@ tests against both builds. Inspect whether the intended observation fails,
 the correct build passes and the failure reproduces from clean state.
 Keep a minimized regression and note setup cost. Include a held-out feature
 before drawing conclusions about transfer to other projects.
+
+Also try two correct implementations that differ on an unspecified choice.
+For a rejected save that must leave published content unchanged, one editor
+retains the draft and one reverts it. A broken editor retains the draft but
+publishes it. The same test should accept both correct editors and catch the
+broken one. Confirm each run actually attempted the save and saw rejection.
+A check of the draft alone can reject a valid editor and miss the bad write.

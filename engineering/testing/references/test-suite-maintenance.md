@@ -24,7 +24,7 @@ A smell is a search lead, not a deletion warrant. Refactoring may improve coupli
 
 Coverage shows that execution reached code; it does not show that the oracle could detect a defect. Inspect uncovered risk-bearing branches, error paths, and boundaries, then add a test only when a missing contract justifies one.
 
-Mutation testing is most useful when it presents a small number of actionable survivors in changed or high-risk code. For each survivor, ask whether it represents a plausible defect and whether an existing public observation should detect it. Add or strengthen a test for the behavior, not for the mutation operator. Do not chase a maximal mutation score or interpret a small score change without accounting for equivalent mutants, filtering, runtime, and flakes.
+Mutation testing is most useful when it presents a small number of actionable survivors in changed or high-risk code. For each survivor, ask whether it represents a plausible defect and whether an existing public observation should detect it. Add or strengthen a test for the behavior, not for the mutation operator. Follow the project's mutation gate. For an equivalent mutant, use a narrowly justified suppression when allowed. Never invent a product requirement to raise a score. Account for filtering, runtime and flakes when interpreting small changes.
 
 Flaky tests can make mutation outcomes unknown or inconsistent. Stabilize or classify them before comparing scores.
 

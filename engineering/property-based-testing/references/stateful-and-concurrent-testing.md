@@ -1,6 +1,6 @@
 # Stateful and concurrent property testing
 
-Use a state model when correctness depends on operation history. Use controlled schedules when correctness depends on interleaving.
+Use controlled schedules when correctness depends on interleaving. Track only the history needed to judge a result.
 
 ## Check a history without duplicating the system
 
@@ -10,8 +10,16 @@ each step that the published version is unchanged. Pair this with evidence
 that edits actually appeared and that cancel restored the prior text. A frozen
 editor satisfies the first check alone. Track only the facts the promise needs.
 
-For a promise over time, name the trigger, correlation key, allowed outcomes
-and bound. For example, if the contract promises a result within five logical
+## Check promises over time
+
+Distinguish the next observed state from the next relevant event. If a
+draft must survive until discard or successful save, check it at each
+intervening step, including after a failed save. Once a revision is accepted,
+check that later replies for older revisions cannot replace it. Use these
+rules only where the product promises them.
+
+For eventual outcomes, name the trigger, correlation key, allowed outcomes
+and any promised bound. For example, if the contract promises a result within five logical
 ticks of submission, record the request ID and tick. Require success or an
 explicit permitted error for **that ID** by tick five. An unrelated reply or
 a spinner does not complete it. Use a controlled clock where possible. Finish
@@ -60,6 +68,8 @@ Classify more than sequence length. Record:
 - successful and rejected preconditions
 
 A command present in the generator but absent from observed sequences is not covered.
+If reset or navigation repeatedly cuts off a history, try
+[swarm testing](advanced-search.md#swarm-testing) and compare reach.
 
 ## Shrink and isolate
 
