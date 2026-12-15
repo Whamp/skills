@@ -40,7 +40,7 @@ Review snapshot changes as code changes. Normalize only nondeterministic fields 
 
 ## Route generated search
 
-For broad values, asynchronous schedules, or stateful command sequences, load `property-based-testing` and its fast-check adapter. Keep named examples that document important scenarios; generated search supplements them.
+For broad inputs, asynchronous schedules or stateful commands, use `property-based-testing` to choose the search. Load its fast-check adapter only if you choose fast-check. Self-contained enumeration needs no adapter. Keep named examples for important scenarios.
 
 ## Primary references
 

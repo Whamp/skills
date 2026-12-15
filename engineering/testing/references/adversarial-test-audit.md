@@ -1,6 +1,6 @@
 # Adversarial test audit
 
-Use this branch for AI-generated, inherited, bulk-created, or suspicious tests. Audit evidence rather than appearance. A **live** test is collected by the intended command, reaches the claimed seam, reaches its decisive oracle, and can turn red for the named risk.
+Use this guide to review tests you can inspect, especially AI-generated, inherited, bulk-created or suspicious tests. Identify the defect each check can expose. A **live** test is collected by the intended command, reaches the claimed seam, reaches its decisive oracle, and can turn red for the named risk.
 
 ## 1. Bound the audit and map the evidence
 
