@@ -15,8 +15,11 @@ Property-based search challenges a quantified domain for counterexamples. A gree
 
 ## 1. Commit or return
 
-Inspect the production seam and existing test infrastructure, then write one
-outcome before mutation:
+Inspect the public behavior, its callers and existing tests. Before committing,
+name a relation they require. Could a correct implementation break your proposed
+rule? Correct the expectation while preserving the supported input domain.
+Keep unresolved choices open and test the supported part. Write one outcome
+before editing:
 
 ```text
 Commit: Use <generated property | repository law runner | exhaustive enumeration>
@@ -88,7 +91,7 @@ Write the property before its test code:
 
 Ground `D`, `P`, `R`, and `≈` in specifications, public documentation, types, callers, and established tests. Treat names as search leads. Separate supported inputs from invalid inputs when their contracts differ, including the required error or rejection behavior.
 
-**Complete when:** every term in the quantified statement has a source, and unresolved product decisions have been surfaced to the user.
+**Complete when:** every term in the quantified statement has a source, and any unresolved choices are explicit and excluded from assertions.
 
 ## 3. Choose an oracle
 
@@ -132,9 +135,9 @@ claiming generative shrinking.
 
 Load [generators and shrinking](references/generators-and-shrinking.md) when the
 domain or shrink strategy remains unclear. Load [stateful and concurrent
-testing](references/stateful-and-concurrent-testing.md) for operation sequences
-or schedules, [network faults](references/network-faults.md) when the property
-must hold while the network delays, drops, or resets traffic, and [advanced
+testing](references/stateful-and-concurrent-testing.md) for invariants without
+a full model, promises over time, sequences or schedules,
+[network faults](references/network-faults.md) when the property must hold while the network delays, drops, or resets traffic, and [advanced
 search](references/advanced-search.md) only after ordinary generation cannot
 reach a named risk.
 

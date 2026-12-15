@@ -14,7 +14,7 @@ Find the property framework in manifests, test configuration, and imports. Read 
 
 | Criterion | Question | Evidence |
 | --- | --- | --- |
-| Grounding | Is the relation required for the generated domain? | Specification, docs, types, callers, established tests |
+| Grounding | Could this reject a valid alternative within the generated domain? | Specification, callers or accepted examples ruling out the rejected outcome |
 | Oracle | Is the decisive observation independent and semantically correct? | Reference/model implementation and equivalence definition |
 | Discrimination | Which plausible counterfeit does the property reject? | Pre-fix failure, mutation result, or demonstrated counterexample |
 | Domain | Can every supported value relevant to the claim be generated? | Generator construction and bounds |
