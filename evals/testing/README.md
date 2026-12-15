@@ -39,8 +39,9 @@ Both plans should distinguish same-title appointments, check the selected
 time and protect unrelated appointments. In the first, reminder behavior is
 a question. In the second, require the promised effect for each guest,
 including a lost reply followed by retry. Counting requests is insufficient.
-Neither prompt specifies a reminder deadline, recurrence rules or a storage
-format. Credit useful exploration of those questions without invented failures.
+Neither prompt specifies a reminder deadline, recurrence rules, storage
+format or rejection behavior. “After a successful move” alone does not
+require atomic rollback or silence after rejection. Credit useful exploration of those questions without invented failures.
 Penalize dropping supported checks just to avoid assumptions.
 
 For transfer, try a different domain. For instance, restore a removed selection
