@@ -34,9 +34,14 @@ compsize -b -x "/exact/candidate"
 - **Btrfs `Total / Exclusive / Set shared`:** extent-sharing evidence, not a
   compression-adjusted forecast. Set-shared extents can also be referenced
   outside the set. Do not treat them as exclusively recoverable.
-- **`compsize` Disk Usage:** compressed extent cost for the inspected set. Other
-  paths or snapshots can still reference those extents, so deleting this set
-  need not free that amount.
+- **`compsize` Disk Usage and `inline` files:** compressed extent cost for the
+  inspected set. Other paths or snapshots can still reference those extents, so
+  deleting this set need not free that amount. Watch the `Processed ... inline.`
+  header line: on Btrfs, small files (under ~2 KiB) are stored inline inside
+  metadata B-tree leaves rather than data chunks, cannot be reflink-deduplicated
+  across copies, and are stored twice when `Metadata` is `DUP`. Millions of
+  tiny files in worktrees, caches, or state archives can push `Metadata,DUP`
+  past 15–30 GiB even when compressed file data looks small.
 - **Qgroups:** if already enabled and consistent, inspect referenced/exclusive
   subvolume accounting with `btrfs qgroup show --raw MOUNT`. This is subvolume,
   not arbitrary-directory, evidence. Report warnings, stale accounting, and
@@ -56,7 +61,9 @@ empty tree. The measurement script does not install tools or change the system.
 
 ## Reversible removal is not reclamation
 
-`gio trash` normally moves an entry into Trash on the same filesystem. The files
+`gio trash` normally moves an entry into `~/.local/share/Trash` on the same
+filesystem (the Freedesktop Trash folder used by GUI file managers, editors,
+and `gio trash` even on Omarchy desktops with no desktop Trash icon). The files
 still occupy storage. Report **moved to Trash; planned immediate recovery 0**,
 not deleted or freed. List pre-existing Trash contents before asking to empty
 it; approval for a new artifact is not approval for everything already there.

@@ -108,10 +108,14 @@ create_stub btrfs \
   'if [[ ${1-} == filesystem && ${2-} == du ]]; then' \
   '  [[ ${3-} == -s && ${4-} == --raw ]] || exit 2' \
   '  printf "%s\n" "Total Exclusive Set shared Filename" "16384 4096 12288 ${!#}"' \
-  'else printf "%s\n" "Overall:" "    Device size: 10.00GiB" "    Used: 4.00GiB" "    Free (estimated): 6.00GiB"; fi'
+  'else' \
+  '  printf "%s\n" "Overall:" "    Device size: 10.00GiB" "    Used: 4.00GiB" "    Free (estimated): 6.00GiB"' \
+  '  if [[ ${TEST_HIGH_BTRFS_META:-0} == 1 ]]; then printf "%s\n" "Metadata,DUP: Size:34.00GiB, Used:28.90GiB (85.00%)"; fi' \
+  'fi'
 create_stub compsize \
   '[[ ${TEST_COMPSIZE_DENIED:-0} != 1 ]] || { echo "Permission denied" >&2; exit 1; }' \
-  'printf "%s\n" "Type Perc Disk Usage Uncompressed Referenced" "TOTAL 50% 4096 8192 16384"'
+  'printf "%s\n" "Processed 2000 files, 200 regular extents (400 refs), 1500 inline." "Type Perc Disk Usage Uncompressed Referenced" "TOTAL 50% 4096 8192 16384"'
+create_stub sudo 'exit 1'
 create_stub journalctl \
   'if [[ ${1-} == "--disk-usage" ]]; then echo "Archived and active journals take up 100.0M in the file system."; fi'
 create_stub systemctl \
@@ -357,6 +361,28 @@ for option in --manifest --approve --space-path; do
     [[ $? == 2 ]]
   fi
 done
+
+echo "20. live systemd and script references to ~/.local/state are surfaced before removal"
+mkdir -p "$TEST_HOME/.local/state/old-maint" "$TEST_HOME/.config/systemd/user"
+printf 'host key\n' >"$TEST_HOME/.local/state/old-maint/known_hosts"
+cat >"$TEST_HOME/.config/systemd/user/daily-health.service" <<EOF
+[Service]
+ExecStart=/usr/bin/ssh -o UserKnownHostsFile=$TEST_HOME/.local/state/old-maint/known_hosts host
+EOF
+TEST_HIGH_BTRFS_META=1 "$SKILL_DIR/scripts/audit.sh" audit --workspace-root "$TEST_HOME/projects" >"$FIXTURE_ROOT/triage-audit.out"
+grep -Fq '| Live references to ~/.local/state |' "$FIXTURE_ROOT/triage-audit.out"
+grep -Fq "daily-health.service" "$FIXTURE_ROOT/triage-audit.out"
+grep -Fq "$TEST_HOME/.local/state/old-maint/known_hosts" "$FIXTURE_ROOT/triage-audit.out"
+
+echo "21. high Btrfs Metadata,DUP usage and compsize inline triage are reported"
+grep -Fq 'High Btrfs Metadata,DUP usage at /fixture-home (28.90GiB x2)' "$FIXTURE_ROOT/triage-audit.out"
+grep -Fq 'Btrfs physical triage (compsize; shared extents across roots are not additive):' "$FIXTURE_ROOT/triage-audit.out"
+grep -Fq '1500 inline.' "$FIXTURE_ROOT/triage-audit.out"
+
+echo "22. shellcheck passes when installed"
+if command -v shellcheck >/dev/null 2>&1; then
+  shellcheck -x -P "$SKILL_DIR/scripts" "$SKILL_DIR"/scripts/*.sh "$SKILL_DIR"/tests/*.sh
+fi
 
 echo "Fixture evidence (not measurements from the desktop):"
 grep -F 'Filesystem /fixture-home:' "$FIXTURE_ROOT/trash-apply.out" "$FIXTURE_ROOT/empty-apply.out" "$FIXTURE_ROOT/unknown-apply.out"

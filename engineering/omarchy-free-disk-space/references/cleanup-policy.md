@@ -35,7 +35,7 @@ interpreting an apply result.
 | Installed kernels | report-only | Compare running kernel, installed packages, and boot entries |
 | Orphan packages | report-only | Prefer installed Omarchy’s update orphan step; otherwise approve an explicit package list |
 | Models and datasets | high-risk | Report-only; weights may be expensive or impossible to reproduce |
-| `/etc`, documents, media, databases, configuration, unknown directories | report-only | Establish ownership and purpose before proposing anything |
+| `/etc`, documents, media, databases, configuration, `~/.local/state/*`, unknown directories | report-only | Establish ownership, purpose, and live systemd/script references before proposing anything |
 
 ## Decision report
 

@@ -17,9 +17,12 @@ The default branch is read-only and creates no manifest. Add each bounded
 workspace with `--workspace-root "/absolute/path"`; report excluded roots.
 
 Identify the pressured filesystem, root/home mount layout, installed Omarchy
-workflow, snapshot policy, and permission gaps. Distinguish apparent file sizes,
-owner-reported bytes, and filesystem available space. The script's name-matched
-project artifacts are investigation leads, not proof of obsolete development.
+workflow, snapshot policy, and permission gaps. On Btrfs, inspect physical
+allocation (`btrfs filesystem usage`), `Metadata,DUP` inline-file overhead, and
+top-level physical buckets (`compsize`) before chasing large apparent
+`node_modules` totals. Distinguish apparent file sizes, owner-reported bytes,
+and filesystem available space. The script's name-matched project artifacts are
+investigation leads, not proof of obsolete development.
 
 **Complete when:** every discovered category has evidence or an explicit unknown,
 and the largest candidates on the pressured filesystem are identified.
@@ -36,9 +39,13 @@ sizes and available space, read
 ```
 
 Establish project ownership, reproducibility, runtime use, and rebuild cost.
-For worktrees, inspect dirty/untracked files, Git operations, commit recovery,
-merge/task status, registration, and live users. Age alone proves none of these.
-Investigate a large uncertain item instead of repeatedly clearing tiny caches.
+Before recommending removal of any `~/.local/state/*` archive, check the audit's
+live-reference findings (enabled user systemd units and local scripts) so a
+buried config file such as `known_hosts` or a watched status file is never
+deleted with its surrounding folder. For worktrees, inspect dirty/untracked
+files, Git operations, commit recovery, merge/task status, registration, and
+live users. Age alone proves none of these. Investigate a large uncertain item
+instead of repeatedly clearing tiny caches.
 
 **Complete when:** each leading candidate is recommended, optional, keep, or
 investigate, with the evidence and removal consequence stated.
@@ -55,8 +62,10 @@ unresolved items. Use the policy's decision table. Rank by likely benefit on the
 pressured filesystem, evidence, and regeneration cost; label file-size rankings
 as such. Candidate totals overlap and are not additive physical savings.
 
-Moving to Trash normally releases **zero** space. Emptying Trash is a separate,
-permanent decision, including any files already there.
+Moving to Trash (`~/.local/share/Trash`, the Freedesktop Trash folder used by
+GUI apps and `gio trash` even when Omarchy shows no desktop Trash icon) normally
+releases **zero** space. Emptying Trash is a separate, permanent decision,
+including any files already there.
 
 Ask for exact IDs or individually named items, then end the turn. Apply only in
 a later turn. General permission to clean everything is not item approval.
