@@ -30,19 +30,27 @@ for requested_path in "$@"; do
 
   if [[ $fstype == btrfs ]]; then
     echo "Btrfs extent evidence (Total / Exclusive / Set shared; not compressed physical savings):"
-    if command -v btrfs >/dev/null 2>&1; then
-      if ! timeout 30 btrfs filesystem du -s --raw "$target"; then
-        echo "Extent evidence: unknown (permission, tool error, or 30-second limit)"
-        printf 'Manual read: sudo btrfs filesystem du -s --raw %q\n' "$target"
+    if btrfs_bin=$(command -v btrfs 2>/dev/null); then
+      if ! timeout 30 "$btrfs_bin" filesystem du -s --raw "$target"; then
+        if [[ ${OMARCHY_DISK_NO_SUDO:-0} != 1 ]] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null && timeout 30 sudo -n "$btrfs_bin" filesystem du -s --raw "$target"; then
+          :
+        else
+          echo "Extent evidence: unknown (permission, tool error, or 30-second limit)"
+          printf 'Manual read: sudo btrfs filesystem du -s --raw %q\n' "$target"
+        fi
       fi
     else
       echo "Extent evidence: unknown (btrfs tool unavailable)"
     fi
     echo "Compression evidence (Disk Usage includes extents that other paths may also reference):"
-    if command -v compsize >/dev/null 2>&1; then
-      if ! timeout 30 compsize -b -x "$target"; then
-        echo "Compression evidence: unknown (permission, tool error, or 30-second limit)"
-        printf 'Manual read: sudo compsize -b -x %q\n' "$target"
+    if compsize_bin=$(command -v compsize 2>/dev/null); then
+      if ! timeout 30 "$compsize_bin" -b -x "$target"; then
+        if [[ ${OMARCHY_DISK_NO_SUDO:-0} != 1 ]] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null && timeout 30 sudo -n "$compsize_bin" -b -x "$target"; then
+          :
+        else
+          echo "Compression evidence: unknown (permission, tool error, or 30-second limit)"
+          printf 'Manual read: sudo compsize -b -x %q\n' "$target"
+        fi
       fi
     else
       echo "Compression evidence: unknown (compsize unavailable; no installation attempted)"

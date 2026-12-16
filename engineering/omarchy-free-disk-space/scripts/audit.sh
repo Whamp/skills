@@ -356,7 +356,7 @@ audit_btrfs_and_snapper() {
 }
 
 audit_btrfs_allocation() {
-  local path mount_target fstype line
+  local path mount_target fstype line usage_out meta_gib
   declare -A seen_mounts=()
   for path in / "$DISK_HOME"; do
     fstype=$(findmnt -T "$path" -n -o FSTYPE 2>/dev/null || true)
@@ -365,15 +365,146 @@ audit_btrfs_allocation() {
     [[ -z ${seen_mounts[$mount_target]+x} ]] || continue
     seen_mounts[$mount_target]=1
     append_detail "Btrfs filesystem usage at $mount_target:"
-    while IFS= read -r line; do append_detail "  $line"; done < <(
-      btrfs filesystem usage "$mount_target" 2>&1
-    )
+    usage_out=$(btrfs filesystem usage "$mount_target" 2>&1 || true)
+    while IFS= read -r line; do append_detail "  $line"; done <<<"$usage_out"
+    meta_gib=$(awk '
+      /Metadata,DUP:/ && match($0, /Used:[[:space:]]*([0-9]+(\.[0-9]+)?)GiB/, m) { print m[1]; exit }
+    ' <<<"$usage_out")
+    if [[ -n $meta_gib ]] && awk -v v="$meta_gib" 'BEGIN { exit !(v >= 15.0) }'; then
+      append_detail "High Btrfs Metadata,DUP usage at $mount_target (${meta_gib}GiB x2): millions of small inline files (<2 KiB) are stored inside metadata leaves, cannot be reflink-deduplicated, and are stored twice; inspect compsize inline counts before chasing large apparent node_modules totals."
+    fi
     append_detail "Snapshot-exclusive bytes at $mount_target: unknown; inspect selected paths with scripts/measure.sh, then existing qgroups if relevant."
   done
   append_detail "Snapper configurations (including non-root policies):"
   while IFS= read -r line; do append_detail "  $line"; done < <(
     snapper list-configs 2>&1
   )
+}
+
+run_compsize_readonly() {
+  local target=$1 compsize_bin
+  compsize_bin=$(command -v compsize 2>/dev/null || true)
+  [[ -n $compsize_bin ]] || return 1
+  if timeout 15 "$compsize_bin" -x "$target" 2>/dev/null; then
+    return 0
+  fi
+  if [[ ${OMARCHY_DISK_NO_SUDO:-0} != 1 ]] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+    timeout 15 sudo -n "$compsize_bin" -x "$target" 2>/dev/null
+    return $?
+  fi
+  return 1
+}
+
+audit_btrfs_physical_triage() {
+  local home_fstype target comp_out proc_line total_line
+  local -a triage_targets=(
+    "$DISK_HOME/.local/state"
+    "$DISK_HOME/.cache"
+    "$DISK_HOME/.local/share"
+    "/var/lib/docker"
+  )
+  home_fstype=$(findmnt -T "$DISK_HOME" -n -o FSTYPE 2>/dev/null || true)
+  if [[ $home_fstype == btrfs ]] && command -v compsize >/dev/null 2>&1; then
+    local header_added=0
+    for target in "${triage_targets[@]}"; do
+      [[ -d $target && ! -L $target ]] || continue
+      if comp_out=$(run_compsize_readonly "$target"); then
+        proc_line=$(awk '/^Processed / {print; exit}' <<<"$comp_out")
+        total_line=$(awk '/^TOTAL[[:space:]]/ {print; exit}' <<<"$comp_out")
+        if [[ -n $total_line ]]; then
+          if ((header_added == 0)); then
+            append_detail "Btrfs physical triage (compsize; shared extents across roots are not additive):"
+            header_added=1
+          fi
+          append_detail "  $target: $total_line${proc_line:+ ($proc_line)}"
+        fi
+      fi
+    done
+  fi
+
+  local root git_common mod_dir mod_bytes
+  declare -A seen_common=()
+  for root in "${WORKSPACE_ROOTS[@]}"; do
+    [[ -d $root ]] || continue
+    while IFS= read -r -d '' git_common; do
+      [[ -z ${seen_common[$git_common]+x} ]] || continue
+      seen_common[$git_common]=1
+      while IFS= read -r -d '' mod_dir; do
+        mod_bytes=$(apparent_size_bytes "$mod_dir")
+        [[ $mod_bytes =~ ^[0-9]+$ ]] || mod_bytes=0
+        if ((mod_bytes >= 500 * 1024 * 1024)); then
+          append_detail "Large worktree submodule store ($(human_bytes "$mod_bytes") apparent): $mod_dir"
+        fi
+      done < <(find "$git_common/worktrees" -xdev -mindepth 2 -maxdepth 2 -type d -name modules -print0 2>/dev/null)
+    done < <(find "$root" -xdev -maxdepth 2 -type d -name .git -print0 2>/dev/null)
+  done
+}
+
+audit_state_live_references() {
+  local state_root="$DISK_HOME/.local/state"
+  [[ -d $state_root ]] || return 0
+
+  local state_count=0 state_total=0 sub bytes
+  while IFS= read -r -d '' sub; do
+    bytes=$(apparent_size_bytes "$sub")
+    [[ $bytes =~ ^[0-9]+$ ]] || bytes=0
+    ((bytes >= 100 * 1024 * 1024)) || continue
+    state_count=$((state_count + 1))
+    state_total=$((state_total + bytes))
+    append_detail "Large state directory ($(human_bytes "$bytes") apparent): $sub"
+  done < <(find "$state_root" -xdev -mindepth 1 -maxdepth 1 -type d -print0 2>/dev/null)
+  if ((state_count > 0)); then
+    add_report_row "Large application/tool state" "$state_count" "$state_total" "unknown" "report-only" \
+      "Verify live systemd/script references and retention before removal" \
+      "State directories may hold live service inputs, backups, or receipts"
+  fi
+
+  local -a search_roots=()
+  [[ -d "$DISK_HOME/.config/systemd/user" ]] && search_roots+=("$DISK_HOME/.config/systemd/user")
+  if [[ -n ${XDG_CONFIG_HOME:-} && -d "$XDG_CONFIG_HOME/systemd/user" && "$XDG_CONFIG_HOME/systemd/user" != "$DISK_HOME/.config/systemd/user" ]]; then
+    search_roots+=("$XDG_CONFIG_HOME/systemd/user")
+  fi
+  [[ -d "$DISK_HOME/.local/bin" ]] && search_roots+=("$DISK_HOME/.local/bin")
+  [[ -d "$DISK_HOME/bin" ]] && search_roots+=("$DISK_HOME/bin")
+  local root
+  for root in "${WORKSPACE_ROOTS[@]}"; do
+    [[ -d $root ]] && search_roots+=("$root")
+  done
+  ((${#search_roots[@]} > 0)) || return 0
+
+  local ref_count=0 line
+  local -a grep_args=(
+    -rnIF
+    --max-count=3
+    --include='*.service'
+    --include='*.timer'
+    --include='*.path'
+    --include='*.sh'
+    --include='*.py'
+    --exclude-dir=.git
+    --exclude-dir=node_modules
+    --exclude-dir=.venv
+    --exclude-dir=venv
+    --exclude-dir=target
+    --exclude-dir=.lane
+    --exclude-dir=.worktrees
+  )
+  while IFS= read -r line; do
+    [[ -n $line ]] || continue
+    if ((ref_count == 0)); then
+      append_detail "Live references to $state_root (do not delete referenced files without migrating their consumers):"
+    fi
+    if ((ref_count < 40)); then
+      append_detail "  $line"
+    fi
+    ref_count=$((ref_count + 1))
+  done < <(timeout 15 grep "${grep_args[@]}" -- "$state_root/" "${search_roots[@]}" 2>/dev/null || true)
+
+  if ((ref_count > 0)); then
+    add_report_row "Live references to ~/.local/state" "$ref_count" "unknown" "unknown" "report-only" \
+      "Preserve or migrate referenced files before cleaning state directories" \
+      "Deleting referenced files can break systemd user units or local scripts"
+  fi
 }
 
 audit_pacman_cache() {
@@ -936,6 +1067,8 @@ audit_user_quick_categories
 audit_language_caches
 
 if [[ $MODE == "audit" || $MODE == "deep" ]]; then
+  audit_btrfs_physical_triage
+  audit_state_live_references
   audit_project_artifacts
   audit_git_worktrees
   audit_docker
