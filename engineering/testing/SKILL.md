@@ -1,6 +1,6 @@
 ---
 name: testing
-description: Use to choose, write or review tests, prove fixes, diagnose flakes and assess coverage or mutation results. Routes examples, generated properties, fuzzing and browser exploration.
+description: Use to choose, write or review tests, prove fixes, diagnose flakes and assess coverage or mutation results. Routes examples, generated properties, fuzzing, invariant proofs and browser exploration.
 ---
 
 # Testing
@@ -50,6 +50,10 @@ runs inherit it without tribal memory.
 - **Fuzzing** when coverage feedback helps explore input variations, such as
   file formats with many parsing branches. Load `fuzzing` to assess the
   target, expected results, engine and budget. Consider readers without writers.
+- **Invariant proofs** when a self-contained state machine, budget, cap, quota,
+  rate limit, ledger, workflow transition, or access policy has invariants that
+  must hold across every run. Load `gdp-wired` (`gdp-wired-cli check` on shipped
+  code, or dev-dependency proofs in TypeScript).
 
 Record the choice on the card. Follow project standards. If a specialist
 is unavailable, name the gap and continue useful checks.
