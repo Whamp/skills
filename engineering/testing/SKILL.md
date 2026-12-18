@@ -37,7 +37,10 @@ Check both directions.
 ## 2. Choose how to search and where to observe
 
 Examples and properties work at any scope. Choose each independently.
-Keep examples for named regressions and critical journeys.
+Keep examples for named regressions and critical journeys. Convert any
+recurring manual check or unwritten release verification into a
+repeatable single-command test when automation is feasible, so future
+runs inherit it without tribal memory.
 
 - **Examples** for specific cases or small tables. Reuse an existing test when
   it already observes the behavior.

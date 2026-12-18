@@ -20,6 +20,8 @@ Existing evidence: <what narrower tests already prove>
 
 Keep the suite centered on critical journeys and boundary failures rather than repeating every validation case below the browser layer.
 
+When starting a new end-to-end suite, get one complex critical journey that crosses most of the system passing first under a single command with isolated seeded state. Solving authentication, data seeding, and external test-mode boundaries on the first journey gives every later test a proven pattern.
+
 **Complete when:** the journey, risk, and browser-only reason are explicit.
 
 ## Generated browser journeys
