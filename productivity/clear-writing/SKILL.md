@@ -13,7 +13,7 @@ For new prose, draft once, then edit. For existing prose, edit directly.
 
 1. Identify the reader, purpose, and the action or understanding the prose should support.
 2. Preserve information over shape. Keep supported facts, uncertainty, intent, established voice, domain distinctions, and technical literals. Leave unknowns unknown instead of adding plausible specifics.
-3. Make the main claim explicit. If there is no main claim, write one before polishing.
+3. Make the main claim explicit and put it before the background. If there is no main claim, write one before polishing. If a draft opens with accurate history, definitions, or setup before telling the reader why it matters, reorder the opening before editing sentences.
 4. Put actors before actions where possible. Prefer active voice unless passive voice keeps the right subject in focus.
 5. Replace vague praise, empty hedging, and abstractions with concrete facts. Keep uncertainty that changes the meaning.
 6. Omit needless words, throat-clearing, recap sentences, and generic transitions.
@@ -24,6 +24,7 @@ Completion criterion: the revision preserves the source's information and uncert
 
 ## Fast Checks
 
+- **Point before background**: Lead with the claim, decision, or problem; move context and history after the reader knows why to care.
 - **Active voice**: "The server rejected the token" beats "The token was rejected by the server."
 - **Positive form**: "The request failed after 30 seconds" beats "The request did not complete successfully."
 - **Concrete language**: "Cache entries expire after 10 minutes" beats "The system improves freshness."

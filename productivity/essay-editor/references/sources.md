@@ -15,6 +15,7 @@ Each method this skill adopts, in this skill's words, with a link to where it co
 - Start from a question; an essay is an attempt to find something out: Paul Graham, [The Age of the Essay](https://paulgraham.com/essay.html).
 - Ask for three concrete examples and test the claim against them; wait for a question you need answered: Henrik Karlsson, [How I write essays](https://www.henrikkarlsson.xyz/p/how-i-write-essays) and his [interview with David Perell](https://howiwrite.substack.com/p/henrik-karlsson-the-writing-process).
 - Narrow to one point the reader should leave with: William Zinsser, *On Writing Well*, [chapter summary on unity](https://www.litcharts.com/lit/on-writing-well/chapter-8-unity).
+- Find the anomaly or curiosity gap using concrete prompts (what you rant about, what Wikipedia misses, what you would tell a friend in a rush): Gwern Branwen, [First, Make Me Care](https://gwern.net/blog/2026/make-me-care).
 - Talk the idea over to find it: Paul Graham, [Writing, Briefly](https://paulgraham.com/writing44.html).
 
 ## Stage 2: outline
@@ -23,6 +24,7 @@ Each method this skill adopts, in this skill's words, with a link to where it co
 - Treat the order as a prediction the draft may overturn: Henrik Karlsson, [How I write essays](https://www.henrikkarlsson.xyz/p/how-i-write-essays).
 - Expect most ideas to arrive during the draft, so outline lightly or not at all: Paul Graham, [Writing, Briefly](https://paulgraham.com/writing44.html) and [Putting Ideas into Words](https://paulgraham.com/words.html).
 - Principle-to-examples and examples-to-principle shapes: Gwern Branwen, [2025 Inkhaven writing interview](https://gwern.net/interview-inkhaven).
+- Earn background after hooking attention, and pay off the curiosity you raise: Gwern Branwen, [First, Make Me Care](https://gwern.net/blog/2026/make-me-care).
 - The inverted pyramid and other standard structures: named in Felix Rieseberg's post above.
 
 ## Stage 3: throwaway draft
@@ -51,6 +53,7 @@ Each method this skill adopts, in this skill's words, with a link to where it co
 - Reread until no passage catches; match each qualifier to real certainty: Paul Graham, [How to Write Usefully](https://paulgraham.com/useful.html).
 - Read the draft aloud: Paul Graham, [Writing, Briefly](https://paulgraham.com/writing44.html); John McPhee, [Draft No. 4](https://www.newyorker.com/magazine/2013/04/29/draft-no-4).
 - The opening is often a line already in the middle of the draft: Henrik Karlsson, [interview with David Perell](https://howiwrite.substack.com/p/henrik-karlsson-the-writing-process); Anne Lamott, [Shitty First Drafts](https://wrd.as.uky.edu/sites/default/files/1-Shitty%20First%20Drafts.pdf).
+- Landing the right first sentence clarifies what the essay is actually about and often calls for discarding the draft and rewriting from scratch: Dwarkesh Patel, [post on First, Make Me Care](https://x.com/dwarkesh_sp/status/2134018906188865747).
 - Stop when the piece is done, without a summary ending: William Zinsser, [chapter summary on the lead and the ending](https://www.litcharts.com/lit/on-writing-well/chapter-9-the-lead-and-the-ending).
 - Cut big pieces first, then small: Roy Peter Clark, Writing Tools, [Poynter series](https://www.poynter.org/reporting-editing/2006/fifty-writing-tools-quick-list/).
 
