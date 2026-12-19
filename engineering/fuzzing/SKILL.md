@@ -1,6 +1,6 @@
 ---
 name: fuzzing
-description: Fuzzing for coverage-guided input search, target and campaign design, failure minimization, and regression replay. Use to assess or execute fuzzing at input-processing, protocol, file-format, unsafe-code, FFI, or memory-safety boundaries; also use for existing fuzz targets, campaigns, corpora, and discovered failures.
+description: "Assess, write, run, or triage coverage-guided fuzzing (targets, campaigns, corpora, minimization, regression replay)."
 ---
 
 # Fuzzing

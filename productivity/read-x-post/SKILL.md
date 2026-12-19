@@ -1,6 +1,6 @@
 ---
 name: read-x-post
-description: Read a public X/Twitter post from an x.com, twitter.com, FixupX, or FxTwitter status URL without login or an API key. Use when an agent needs the post author, full text, expanded links, quoted post, engagement counts, or image/video URLs, or when direct access to X is blocked. Handles provider fallback and returns normalized JSON.
+description: "Read a public X/Twitter post from an x.com, twitter.com, FixupX, or FxTwitter status URL without login or an API key."
 ---
 
 # Read X Post

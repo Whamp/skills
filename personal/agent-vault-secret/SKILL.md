@@ -1,6 +1,6 @@
 ---
 name: agent-vault-secret
-description: Store a secret in Agent Vault while the human supplies the value, so it never enters your context. Use when the human wants to give you a password, API key, or token; when a task needs a credential you do not have; or when an exposed agent token needs rotating.
+description: "Store or rotate a password, API key, or token in Agent Vault via the human intake path so the secret never enters context."
 ---
 
 # Add a secret to Agent Vault
