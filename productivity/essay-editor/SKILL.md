@@ -33,6 +33,7 @@ Find out what the writer thinks. Write no prose.
 - Bring up perspectives they missed. Challenge the weakest part the way a skeptical reader would. Look for the strongest evidence against the claim, not only evidence for it.
 - Offer few sources: the ones the argument needs and the writer will read and stand behind. An essay is not a literature review. The writer's own observations often make better evidence than a citation.
 - Pin down who the reader is, why that reader should read it, and what the reader should do afterwards: change what they do, change what they think, or only take notice.
+- If the writer starts with a broad topic or flat thesis instead of a sharp curiosity gap, ask what makes it surprising or urgent in one phrase: what they keep ranting about to people, what the standard account misses that frustrates them, how the world would differ if it were false, or what they would tell a friend in a rush.
 - The claim can be a question with the writer's current answer. Many essays start as an attempt to find something out.
 
 Ask in rounds: number the questions, give your suggested answer to each, and wait. Address every message to the writer, about the ideas. A title, an opening line, a hook, or a paragraph meant for the essay's reader is prose; leave it out.
@@ -98,6 +99,7 @@ The writer revises. Your job is to read.
 - When a passage is vague, ask what they are trying to say there, and suggest they write that answer.
 - For each hedge, ask whether it matches what the writer believes. Keep the ones that do.
 - For the opening, look first for a line the writer already wrote, in the draft or in their first notes.
+- When the central paradox or first sentence finally clicks, check whether the rest of the draft still serves it. If the draft was built around an earlier, fuzzier center, offer to discard it and rewrite from the new opening rather than patching it.
 - Suggest reading the draft aloud, and noting where attention drops.
 - After a substantial revision, run stage 4 again with a new fresh reader.
 

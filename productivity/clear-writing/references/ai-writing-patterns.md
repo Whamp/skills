@@ -7,7 +7,7 @@ Use this reference to find and remove prose that sounds machine-generated. Treat
 - Regression to the mean
 - Undue emphasis on symbolism, legacy, importance, notability, and media coverage
 - Superficial analysis and promotional language
-- Didactic disclaimers and conclusion boilerplate
+- Didactic disclaimers, encyclopedic background openers, and conclusion boilerplate
 - Negative parallelisms, false ranges, rule-of-three phrasing, and vague attribution
 - Formatting tells: excessive bold, inline headers, emoji, em dashes, title case, and subject lines
 - User-directed tells: over-collaborative framing, stale knowledge disclaimers, refusal boilerplate, and placeholder templates
@@ -163,6 +163,14 @@ Note: This sign is about the rigid formula, not simply the mention of challenges
 > Operating in the current Afghan media environment presents numerous challenges, including[...] Despite these challenges, Amu TV has managed to continue to provide a vital service to the Afghan population​​.
 
 > For example, while the methodology supports transdisciplinary collaboration in principle, applying it effectively in large, heterogeneous teams can be challenging. [...] SCE continues to evolve in response to these challenges.
+
+### Encyclopedic background openers
+
+LLMs frequently open reports, explainers, and essays with accurate but unmotivated textbook background—historical timelines, broad category setups, or dictionary definitions—before stating the actual problem, claim, or decision. The facts may be true, so copyediting alone cannot fix the opening; the reader quits before reaching the point. Move background after the claim or problem that makes the reader care.
+
+**Example**
+
+> This account begins with the decline of the Western Roman Empire, a protracted process encompassing two centuries of regional instability and migration, during which displaced populations settled on alluvial islands in an upper Adriatic lagoon—defined as a shallow body of water separated from a larger sea by a barrier.
 
 ### Leads treating Wikipedia lists or broad article titles as proper nouns
 

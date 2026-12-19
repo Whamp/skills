@@ -26,4 +26,6 @@ Risk: <one line>
 
 - Notes describe content. A line written as it would appear in the essay, such as a closing line or a hook, is prose; describe what it would do instead.
 - Pick the ending before the opening.
+- Earn background before giving it: open on the anomaly, question, or stakes that make a cold reader care, and place history, definitions, and setup after attention is earned.
+- If the opening raises a paradox or question, show where the outline resolves it with rigor and caveats.
 - If the piece leans on an analogy, show where it is set up. An analogy must be set up before it is used, and one analogy carried through usually beats several.
