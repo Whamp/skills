@@ -1,6 +1,6 @@
 ---
 name: essay-editor
-description: Coach a writer through an essay they write themselves, with the model as thought partner and editor, not author. Use when someone wants to write an essay or blog post in their own voice, work out what they think before drafting, choose a structure, or get a fresh-reader edit of a draft.
+description: "Coach a writer through drafting, structuring, or editing an essay or blog post in their own voice (thought partner and editor, not author)."
 ---
 
 # Essay editor
