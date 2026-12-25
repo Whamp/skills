@@ -40,9 +40,9 @@ def collapse_whitespace(text: str) -> str:
     return _WHITESPACE_RUN.sub(" ", text)
 
 
-def count_quote_occurrences(quote: str, text: str) -> int:
-    """Count where quote occurs in text, overlaps included, whitespace collapsed."""
-    needle, haystack = collapse_whitespace(quote), collapse_whitespace(text)
+def count_quote_occurrences(quote: str, haystack: str) -> int:
+    """Count where quote occurs in collapsed text, overlaps included."""
+    needle = collapse_whitespace(quote)
     count, start = 0, haystack.find(needle)
     while start != -1:
         count += 1
@@ -142,8 +142,12 @@ def check_claim_kind_fields(package: ViewPackage) -> list[LintFinding]:
 
 
 def _check_quote(
-    package: ViewPackage, claim: Claim, staged_dir: Path | None
+    package: ViewPackage,
+    claim: Claim,
+    staged_dir: Path | None,
+    source_texts: dict[Path, str],
 ) -> list[LintFinding]:
+    """Check one quote; 'source_texts' keeps the collapsed text of each source."""
     source = claim.source
     if source is None:
         return []
@@ -158,7 +162,9 @@ def _check_quote(
             )
         ]
     try:
-        text = path.read_text(encoding="utf-8")
+        if path not in source_texts:
+            text = path.read_text(encoding="utf-8")
+            source_texts[path] = collapse_whitespace(text)
     except (OSError, UnicodeDecodeError):
         return [
             LintFinding(
@@ -176,7 +182,7 @@ def _check_quote(
                 "source.quote is empty; copy the supporting words from the source.",
             )
         ]
-    occurrences = count_quote_occurrences(source.quote, text)
+    occurrences = count_quote_occurrences(source.quote, source_texts[path])
     if occurrences == 0:
         return [
             LintFinding(
@@ -287,10 +293,11 @@ def check_evidence_claims(
     sources/ files may still sit in a staging directory.
     """
     findings: list[LintFinding] = []
+    source_texts: dict[Path, str] = {}
     for claim in package.claims.values():
         if claim.kind != "evidence":
             continue
-        findings += _check_quote(package, claim, staged_dir)
+        findings += _check_quote(package, claim, staged_dir, source_texts)
         findings += _check_source_index_reference(package, claim)
         findings += _check_evidence_fields(claim)
     return findings
