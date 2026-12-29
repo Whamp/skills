@@ -8,6 +8,7 @@ Skills for software, systems, debugging, automation, infrastructure, and technic
 - [`ban-type-assertions`](ban-type-assertions/) — enables oxlint's assertion ban and replaces TypeScript assertions with compiler-verified alternatives.
 - [`create-project-bot`](create-project-bot/) — user-only creation or registration of project-local bots with durable `.bot/` state and verified startup.
 - [`docs-to-types`](docs-to-types/) — converts approved domain decisions into typed architecture before business behavior is implemented.
+- [`engineering-rigor`](engineering-rigor/) — calibrates tests, benchmarks, stand-ins, and reproductions on hard engineering work, so each reported claim rests on a check that was seen to fail.
 - [`explain-diff-html`](explain-diff-html/) — creates interactive HTML explainers for code changes.
 - [`fuzzing`](fuzzing/) — designs and operates coverage-guided fuzzing campaigns for Rust, C/C++, and Go.
 - [`herdr`](herdr/) — operates persistent sidecar agents and observable terminal work through Herdr.
