@@ -28,6 +28,7 @@ Use `--global` for a user-level installation or the installer's `--agent` option
 - [`ban-type-assertions`](engineering/ban-type-assertions/) — bans TypeScript assertions with oxlint and replaces them safely.
 - [`create-project-bot`](engineering/create-project-bot/) — user-only creation or registration of project-local bots with durable `.bot/` state and verified startup.
 - [`docs-to-types`](engineering/docs-to-types/) — converts approved domain decisions into typed architecture before business behavior is implemented.
+- [`engineering-rigor`](engineering/engineering-rigor/) — calibrates tests, benchmarks, stand-ins, and reproductions on hard engineering work, so each reported claim rests on a check that was seen to fail.
 - [`explain-diff-html`](engineering/explain-diff-html/) — creates interactive HTML explainers for code changes.
 - [`fuzzing`](engineering/fuzzing/) — designs and operates coverage-guided fuzzing campaigns for Rust, C/C++, and Go.
 - [`herdr`](engineering/herdr/) — operates persistent sidecar agents and observable terminal work through Herdr.
