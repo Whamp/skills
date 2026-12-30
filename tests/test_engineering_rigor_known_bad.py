@@ -147,14 +147,95 @@ class KnownBadTest(unittest.TestCase):
         started = time.monotonic()
         result = self.judge(self.variant(new=leave), timeout="5")
         self.assertIn("CAUGHT        no limit", result.stdout)
-        self.assertLess(time.monotonic() - started, 40)
+        self.assertLess(time.monotonic() - started, 4)
+
+    def test_a_passing_variant_that_leaks_a_child_does_not_wait_for_timeout(
+        self,
+    ) -> None:
+        leave = "__import__('subprocess').Popen(['sleep', '60']) and min(n, 10)"
+        started = time.monotonic()
+        result = self.judge(self.variant(new=leave, expect="timed out"), timeout="15")
+        self.assertIn("SURVIVED      no limit", result.stdout)
+        self.assertNotIn("timed out", result.stdout)
+        self.assertLess(time.monotonic() - started, 5)
 
     def test_variants_of_equal_size_do_not_reuse_stale_bytecode(self) -> None:
-        result = self.judge(
-            self.variant(name="limit 11", new="min(n, 11)"),
-            self.variant(name="limit 04", new="min(n,  4)", expect="small value"),
+        # Pre-generate bytecode and run with -I (which ignores PYTHONDONTWRITEBYTECODE).
+        subprocess.run(
+            [sys.executable, "-c", "import rule"],
+            cwd=self.root,
+            check=True,
         )
+        (self.root / "variants.json").write_text(
+            json.dumps(
+                [
+                    self.variant(name="limit 11", new="min(n, 11)"),
+                    self.variant(
+                        name="limit 04", new="min(n,  4)", expect="small value"
+                    ),
+                ]
+            ),
+            encoding="utf-8",
+        )
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "variants.json",
+                "--timeout",
+                "20",
+                "--",
+                sys.executable,
+                "-I",
+                "-c",
+                "import sys; sys.path.insert(0, '.'); import check",
+            ],
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(self.rule.read_text(encoding="utf-8"), RULE)
         self.assertIn("2 of 2 variants caught", result.stdout)
+        self.assertEqual(result.returncode, 0)
+
+    def test_read_only_file_reports_write_error_not_concurrent_edit(self) -> None:
+        self.rule.chmod(0o444)
+        self.addCleanup(self.rule.chmod, 0o644)
+        result = self.judge(self.variant())
+        self.assertEqual(result.returncode, 2)
+        self.assertNotIn("was edited during the run", result.stderr)
+        self.assertIn("Permission denied", result.stderr)
+
+    def test_non_object_variant_invalid_regex_and_missing_file_are_handled(
+        self,
+    ) -> None:
+        (self.root / "variants.json").write_text("[123]", encoding="utf-8")
+        bad_item = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "variants.json",
+                "--",
+                sys.executable,
+                "check.py",
+            ],
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(bad_item.returncode, 2)
+        self.assertIn("must be a JSON object", bad_item.stderr)
+
+        bad_regex = self.judge(self.variant(expect="[unclosed"))
+        self.assertEqual(bad_regex.returncode, 2)
+        self.assertIn("invalid expect regex", bad_regex.stderr)
+
+        missing = self.judge(self.variant(name="missing file", file="nope.py"))
+        self.assertEqual(missing.returncode, 1)
+        self.assertIn("NOT JUDGED    missing file", missing.stdout)
+        self.assertIn("does not exist", missing.stdout)
 
     def test_a_variant_without_an_expectation_is_refused(self) -> None:
         variant = self.variant()

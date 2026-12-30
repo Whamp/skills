@@ -1,6 +1,6 @@
 ---
 name: engineering-rigor
-description: Calibrate checks before trusting them on hard engineering work. Use when the real hardware, system or load is out of reach, when hunting defects nobody reported, or when a benchmark, emulator, simulation or reproduction decides what ships.
+description: Calibrate checks before trusting them on hard engineering work. Use when the real hardware, system or load is out of reach, when hunting defects nobody reported, or when a passing test, benchmark, emulator, simulation or reproduction could still miss the failure.
 ---
 
 # Engineering rigor
@@ -32,9 +32,10 @@ Before step 2, read the guide that fits:
 
 ## 1. Write down the claims
 
-Open a notes file outside the diff. List the sentences that you want to be able to
-write at the end, such as "same results", "no race", "20% faster" or "not affected".
-Next to each one, write the observation that would refute it.
+Open a notes file outside the diff (such as a temporary directory or a sibling scratch
+folder). List the sentences that you want to be able to write at the end, such as
+"same results", "no race", "20% faster" or "not affected". Next to each one, write
+the observation that would refute it.
 
 - Copy in every path, item and limit that the request names. Each one ends with
   evidence or with "not checked".
@@ -86,7 +87,9 @@ Blind to:    parallel writers (one client), expiry (the fake clock stands still)
   settings. A caught defect speaks only for the layer that it touches. One for each
   layer is enough; then go on to the next claim.
   [`known_bad.py`](scripts/known_bad.py) applies a list of defects, compares each
-  failure with your prediction and restores the files; `--help` shows the format.
+  failure with your prediction and restores the files, e.g.
+  `python3 <skill-dir>/scripts/known_bad.py variants.json --timeout 30 -- <cmd>`;
+  `--help` shows the JSON format.
 - **Reach.** Let the check print what it really used: build, path, parameters,
   number of cases. Stop at a failed build, and read the exit code of the command
   itself, not of the pipe behind it.
@@ -145,9 +148,10 @@ in the report as not checked.
 
 ## 6. Report at the strength of the evidence
 
-Mark each statement as ran, read, inferred or not run. Write a result only after you
-have read the output. Then search your draft for these claims and check what they
-need:
+In your draft notes, mark each statement as ran, read, inferred or not run, then
+state those limits naturally in plain prose in the report you hand over (do not leave
+bracketed tags on sentences). Write a result only after you have read the output.
+Then search your draft for these claims and check what they need:
 
 | Claim | Needs |
 | --- | --- |
@@ -166,9 +170,10 @@ mail, a changelog entry or a commit message, leaves your report behind: write it
 limits into the text itself, and the case that got worse.
 
 The evidence decides what you report. The person who asked decides what ships. When a
-result speaks against the request, still do the part that does no harm, put the result
-into the first sentences, and give the step that takes the change back. Stop only
-before a step that loses data or that nobody can take back.
+result speaks against the request, ask if the requester can answer. Only when
+finishing unattended, still do the reversible part that does no harm, put the
+counter-evidence into the first sentences, and give the step that takes the change
+back; stop before any step that loses data or cannot be reversed.
 
 **Complete when:** a reader can trace each statement to a command or a line, and sees
 what was not checked.
