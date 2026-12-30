@@ -34,8 +34,14 @@ Doubt the check in this order:
 - Trace one wrong value to its source. A single red run can be luck.
 - Plant every leftover that the failure depends on, with values that differ clearly
   from the right ones. Leftovers that resemble them can hide the error.
-- Repeat with another seed, twice in a row on one running system, and on a system that
-  has served other work. Report the rate that you saw.
+- Repeat with another seed, twice in a row on one running system, on a system that
+  has served other work, and **while** concurrent callers hit the same shared state
+  at realistic load. Report the rate that you saw across enough runs (for example,
+  10 runs under load) to see flakes.
+- If concurrent traffic can overwrite the state your check sets up, do not stop
+  after one brief pass: use the available time budget to repeat the setup-and-probe
+  cycle until the defect appears or the budget runs low, keeping each round fast
+  and isolated from other callers' data.
 - Run the old version on cases that should pass. List everything else that differs
   between the two versions before you name the cause.
 - When the control misses a limit by a hair, compute the expected value independently

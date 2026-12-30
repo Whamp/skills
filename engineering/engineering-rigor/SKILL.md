@@ -97,7 +97,9 @@ Blind to:    parallel writers (one client), expiry (the fake clock stands still)
   limit, ties, duplicates, missing values, late and repeated messages. Put the defect
   in and count the outputs that change.
 - **Leftovers.** List what survives from one run to the next: caches, files, buffers,
-  processes, build output. Reset it, or plant it yourself.
+  processes, build output. Reset it, or plant it yourself. When other callers share
+  that state concurrently, calibrate the check under active concurrent load rather
+  than only on an idle system.
 - After each edit of a check, see it red again.
 
 **Complete when:** each record holds the failure line that you saw and a count, and
@@ -169,11 +171,13 @@ its number and with what would reopen it. Text that somebody will pass on, such 
 mail, a changelog entry or a commit message, leaves your report behind: write its
 limits into the text itself, and the case that got worse.
 
-The evidence decides what you report. The person who asked decides what ships. When a
-result speaks against the request, ask if the requester can answer. Only when
-finishing unattended, still do the reversible part that does no harm, put the
-counter-evidence into the first sentences, and give the step that takes the change
-back; stop before any step that loses data or cannot be reversed.
+The evidence decides what you report. The person who asked decides what ships. Fix a
+defect that falls within the task and can be repaired cleanly; do not use a fixable
+defect as a reason to leave the task undone. When the remaining trade-off still
+speaks against the request, ask if the requester can answer. Only when finishing
+unattended, still do the reversible part that does no harm, put the counter-evidence
+into the first sentences, and give the step that takes the change back; stop before
+any unfixed step that would still lose data or cannot be reversed.
 
 **Complete when:** a reader can trace each statement to a command or a line, and sees
 what was not checked.
