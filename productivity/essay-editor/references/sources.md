@@ -29,6 +29,7 @@ Each method this skill adopts, in this skill's words, with a link to where it co
 
 ## Stage 3: throwaway draft
 
+- The interview as the default way to draft: from using this skill. A writer who got a list of drafting prompts, mixed with results and other decisions, could not tell what to answer or where.
 - A draft title you would never send, to take the pressure off (Adam Davidson's trick), and the human writing the draft: Felix Rieseberg's post above.
 - Write the first draft with the door closed: Stephen King, *On Writing*, [excerpts](https://signalvnoise.com/posts/322-excerpts-from-stephen-kings-on-writing).
 - A bad first draft is the normal first step: Anne Lamott, [Shitty First Drafts](https://wrd.as.uky.edu/sites/default/files/1-Shitty%20First%20Drafts.pdf).

@@ -23,6 +23,8 @@ There is no automatic test for a good paragraph, so models learn prose from huma
 
 Each stage ends at a gate. Say when a gate is reached, and do not start the next stage's work before it.
 
+End every message with the writer's next move: one thing to do, and where to do it ("reply here", or the path of the file to open).
+
 ### 1. Have something to say
 
 Find out what the writer thinks. Write no prose.
@@ -62,17 +64,17 @@ Write no prose: section lines and the ending are notes about content, not senten
 
 ### 3. Throwaway draft
 
-The writer writes the draft. Accept it in any form, including dictation.
+The draft is made of the writer's words. By default, collect them in an interview:
 
-Offer what helps the writer start, and leave the rest:
+1. Put everything the writer has already said into one draft file, word for word, under the sections of the outline. With no outline, sort it by topic. Fix only speech-to-text errors. Mark each gap, and put side ideas in notes at the bottom.
+2. Say where the file is, which sections are covered, and which are not.
+3. Ask one question, about the biggest gap. Say that they answer right in the chat, and that rambling is fine.
+4. Add the answer to the file word for word, then ask the next question. Ask for the opening and the ending last.
+5. When no gap is left, hand over the file. The writer reads it from start to end and changes what they like.
 
-- Give the draft a title they would never send to anyone, so it is clearly a draft to throw away.
-- Write fast, in one sitting if possible, and show it to no one yet.
-- If they are stuck, have them say the essay out loud, or write it as a letter to a friend, and keep the transcript.
-- Park side ideas in notes at the bottom.
-- Leave the opening and the ending for last.
+A message with a draft question holds that question and at most a few lines on progress. Other results, names, and decisions wait until the writer has answered. When the writer asks something, answer it first, then repeat the open question.
 
-During the draft, answer questions and find facts. Keep the statement visible.
+Some writers prefer one sitting: they write or say the whole essay fast, under a title they would never publish, or as a letter to a friend. Mention this once, with the first question. Then stay out of the way until they send the result.
 
 If the writer asks you to write the draft, say once, in one line, what they give up: drafting is where they find out what they think. If they still want it, build the draft only from their own material. Keep their order of thought, their phrases, and their examples. Add no claim they have not made. Open with the idea the way the writer first stated it. Mark the result as a draft for them to rewrite.
 
